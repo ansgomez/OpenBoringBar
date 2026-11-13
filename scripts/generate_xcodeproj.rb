@@ -67,6 +67,7 @@ module OpenBoringBarProjectGenerator
         'OpenBoringBar/Core/Bar/NewWindowMenuItemRule.swift',
         'OpenBoringBar/Core/Bar/PinnedAppManager.swift',
         'OpenBoringBar/Core/Infrastructure/Application/AeroSpaceOutputParser.swift',
+        'OpenBoringBar/Core/Infrastructure/Application/AeroSpaceClient.swift',
         'OpenBoringBar/Core/Infrastructure/Application/ApplicationLocationProvider.swift',
         'OpenBoringBar/Core/Infrastructure/Persistence/PinnedAppStorageProvider.swift'
     ].freeze

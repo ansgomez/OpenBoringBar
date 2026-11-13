@@ -55,7 +55,11 @@ final class AeroSpaceClient: AeroSpaceControlling {
     }
 
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String) {
-        _ = run(["move-node-to-workspace", "--window-id", String(windowID), workspace])
+        _ = run(Self.moveWindowArguments(windowID: windowID, workspace: workspace))
+    }
+
+    static func moveWindowArguments(windowID: CGWindowID, workspace: String) -> [String] {
+        ["move-node-to-workspace", "--focus-follows-window", "--window-id", String(windowID), workspace]
     }
 
     func focusWindow(_ windowID: CGWindowID) {

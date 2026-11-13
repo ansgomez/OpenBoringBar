@@ -161,10 +161,10 @@ Which workspaces exist when empty is up to AeroSpace: list them under
 - **Click a workspace group** anywhere except on an icon (the name, the gaps,
   or just above or below the group) to go to it.
 - **Click an icon** to focus that window.
-- **Drag an icon** onto another group to move the window there. With Show
-  Empty Workspaces off, drop it on the dashed **+** to move it to the first
-  empty workspace (1–9 first; `0` is never used). Moves are manual, so they
-  may exceed any window limit you enforce in AeroSpace.
+- **Drag an icon** onto another group to move the window there and switch focus
+  to it. With Show Empty Workspaces off, drop it on the dashed **+** to move
+  it to the first empty workspace (1–9 first; `0` is never used). Moves are
+  manual, so they may exceed any window limit you enforce in AeroSpace.
 - **Show Workspaces** in the bar menu turns the groups off.
 - **Show Empty Workspaces** (bar menu, on by default): turned off, only
   workspaces with windows and the one on screen are shown, plus a dashed

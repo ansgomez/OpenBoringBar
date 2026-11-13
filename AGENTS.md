@@ -224,6 +224,7 @@ OpenBoringBar/
     Info.plist
     Assets.xcassets/
 OpenBoringBarTests/
+  AeroSpaceClientTests.swift
   AeroSpaceOutputParserTests.swift
   AeroSpaceStateRetentionRuleTests.swift
   AppUsageTests.swift
