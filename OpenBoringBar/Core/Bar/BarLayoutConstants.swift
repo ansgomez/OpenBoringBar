@@ -27,6 +27,9 @@ enum BarLayoutConstants {
     static let previewPanelHideDelay: TimeInterval = 1
     static let previewPanelFallbackWidth: CGFloat = 280
     static let pinIconSize: CGFloat = 24
+    static let compactPinIconSize: CGFloat = 20
+    static let compactPinHitAreaSize: CGFloat = 24
+    static let compactFoldedStep: CGFloat = 7
     /// Apps listed under "Frequently Used" in the Start menu.
     static let startMenuFrequentAppCount = 10
     static let startButtonSymbolSize: CGFloat = 15
@@ -41,4 +44,16 @@ enum BarLayoutConstants {
     /// The pin strip never takes more than this share of the bar's width;
     /// past that it scrolls sideways.
     static let pinStripMaxWidthFraction: CGFloat = 0.4
+
+    static func pinIconSlot(for density: BarDensity) -> CGFloat {
+        density == .compact ? compactPinHitAreaSize : pinHitAreaSize
+    }
+
+    static func pinIconSize(for density: BarDensity) -> CGFloat {
+        density == .compact ? compactPinIconSize : pinIconSize
+    }
+
+    static func pinFoldedStep(for density: BarDensity) -> CGFloat {
+        density == .compact ? compactFoldedStep : FoldedStackLayout.foldedStep
+    }
 }

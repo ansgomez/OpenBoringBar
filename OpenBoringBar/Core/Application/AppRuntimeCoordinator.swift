@@ -6,11 +6,16 @@ final class AppRuntimeCoordinator: ObservableObject {
     @Published private(set) var barManager: BarManager?
 
     private let eventBus: AppEventBus
+    private let aeroSpaceClient: AeroSpaceControlling
     private var displayPanelController: DisplayPanelController?
     private var activeWindowBottomGuardManager: ActiveWindowBottomGuardManager?
 
-    init(eventBus: AppEventBus = DefaultAppEventBus()) {
+    init(
+        eventBus: AppEventBus = DefaultAppEventBus(),
+        aeroSpaceClient: AeroSpaceControlling = AeroSpaceClient()
+    ) {
         self.eventBus = eventBus
+        self.aeroSpaceClient = aeroSpaceClient
     }
 
     func startBarManagerIfNeeded() {
@@ -57,7 +62,10 @@ final class AppRuntimeCoordinator: ObservableObject {
     }
 
     private func startActiveWindowBottomGuardIfNeeded() {
-        guard activeWindowBottomGuardManager == nil else {
+        guard activeWindowBottomGuardManager == nil,
+              BottomGuardFramePolicy.shouldStart(
+                isAeroSpaceAvailable: aeroSpaceClient.isAvailable
+              ) else {
             return
         }
 

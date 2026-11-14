@@ -185,6 +185,10 @@ final class AeroSpaceWorkspaceManager {
         perform { $0.moveWindow(windowID, toWorkspace: workspace) }
     }
 
+    func moveWindowAndTile(_ windowID: CGWindowID, toWorkspace workspace: String) {
+        perform { $0.moveWindowAndTile(windowID, toWorkspace: workspace) }
+    }
+
     func focusWindow(_ windowID: CGWindowID) {
         perform { $0.focusWindow(windowID) }
     }

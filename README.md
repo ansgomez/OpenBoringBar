@@ -23,10 +23,16 @@ Compared with the original project:
   that are not pinned follow after a divider, with or without windows. A pin
   click stays on the current workspace and opens a new window there instead
   of jumping elsewhere.
-- **Folded stacks.** Idle pins and the unfocused windows' pills fold into a
-  diagonal stack to save space and unfold when the pointer rests on them.
-  Crowded pill rows tolerate brief pointer exits so deeper windows stay easy
-  to select.
+- **Adaptive horizontal layout.** Every icon and pill starts full on each
+  display. As content grows, the whole bar moves from Normal to Compact and
+  then Stacked only when needed; scrolling is the final overflow fallback.
+  Disable Adaptive Layout to choose Normal, Compact, or Stacked independently
+  for pinned shortcuts, newly running apps, and app pills. Stacks expand when
+  the pointer rests on them, and crowded pill rows tolerate brief pointer
+  exits so deeper windows stay easy to select.
+- **Per-display visibility.** Show the bar on Every Display or choose Main
+  Display Only to keep it on the primary display (the one with the menu bar).
+  Changing displays or disconnecting the primary screen re-evaluates this choice.
 - **Minimized windows** get their own **–** group instead of floating over
   every workspace; minimizing and restoring are instant.
 - **Start menu** (Apple-logo button) with favorites, frequently used apps,
@@ -38,8 +44,9 @@ Compared with the original project:
   compact **system stats** (CPU, memory, battery, disk).
 - **Window handling**: clicks never minimize, windows parked off-screen by
   a tiling manager get no pill, and the "keep windows above the bar" resize
-  no longer fights the tiling manager.
-- **Background app**: no Dock icon, not in Command-Tab.
+  is disabled with AeroSpace so it cannot fight the tiling manager.
+- **Background app**: no Dock icon, not in Command-Tab, and its panels do not
+  make it the active app.
 - **Tests and tooling**: unit tests for the pure logic, `install.sh` for a
   stably signed local install, and screenshots rendered from made-up data.
 
@@ -59,16 +66,16 @@ workspace, minimized windows, folders, system stats.
 ![The whole bar](docs/screenshots/bar.png)
 
 A short tour: unfolding the pills, moving focus, switching workspace,
-minimizing a window, unfolding the idle pins.
+minimizing a window, unfolding the icon stacks.
 
 ![Animated tour of the bar](docs/screenshots/bar-cast.gif)
 
 | Pins | Workspaces |
 | --- | --- |
 | ![Pinned and running apps](docs/screenshots/bar-pins.png) | ![Workspace groups](docs/screenshots/bar-workspaces.png) |
-| Idle pins fold into a stack at the far left. Running apps have a dot; apps that are not pinned follow after the divider. | The workspace on screen holds its window pills: full for the focused window, folded chips for the others. A red dot marks unread notifications. Minimized windows sit in the **–** group. |
+| Icon groups fold into independent stacks. Running apps have a dot; apps that are not pinned follow after the divider. | The workspace on screen holds its window pills: full for the focused window, folded chips for the others. A red dot marks unread notifications. Minimized windows sit in the **–** group. |
 
-With the idle pins and the pills unfolded (pointer resting on them):
+With the icon stacks and pills unfolded (pointer resting on them):
 
 ![The bar with stacks unfolded](docs/screenshots/bar-unfolded.png)
 
@@ -87,16 +94,17 @@ Only while the permission setup window is shown does it have a Dock icon.
   `/opt/homebrew/bin/aerospace` or `/usr/local/bin/aerospace`), each window
   shows its workspace name; windows on the current workspace come first, with
   the name highlighted.
-- **Right-click empty bar space** for Quit OpenBoringBar, Auto-collapse,
-  Hide Off-Screen Windows, and Show Pins On.
+- **Right-click empty bar space** for Quit OpenBoringBar, Auto-collapse, Show
+  Bar On, Adaptive Layout, Hide Off-Screen Windows, Show Pins On, and the
+  Pinned Icon, Running App Icon, and App Pill Layout settings.
 - **Hide Off-Screen Windows** (on by default) ignores windows that are less
   than 10% visible. Tiling window managers such as AeroSpace hide other
   workspaces' windows by moving them almost off-screen; with this on, apps
   whose windows are all on other workspaces get no pill. Clicking a pill still
   cycles through all of that app's windows, including ones on other
-  workspaces, and the pill's right-click menu lists them all. The "keep windows
-  above the bar" resize also leaves windows alone when less than half of them
-  is on screen.
+  workspaces, and the pill's right-click menu lists them all. Without
+  AeroSpace, the "keep windows above the bar" resize also leaves windows alone
+  when less than half of them is on screen.
 
 ### Start Menu
 
@@ -163,10 +171,11 @@ Which workspaces exist when empty is up to AeroSpace: list them under
 - **Click a workspace group** anywhere except on an icon (the name, the gaps,
   or just above or below the group) to go to it.
 - **Click an icon** to focus that window.
-- **Drag an icon** onto another group to move the window there and switch focus
-  to it. With Show Empty Workspaces off, drop it on the dashed **+** to move
-  it to the first empty workspace (1–9 first; `0` is never used). Moves are
-  manual, so they may exceed any window limit you enforce in AeroSpace.
+- **Drag an icon** onto another group to move the window there, return it
+  to tiling, and switch focus to it. With Show Empty Workspaces off, drop it
+  on the dashed **+** to move it to the first empty workspace (1–9 first; `0`
+  is never used). Moves
+  are manual, so they may exceed any window limit you enforce in AeroSpace.
 - **Show Workspaces** in the bar menu turns the groups off.
 - **Show Empty Workspaces** (bar menu, on by default): turned off, only
   workspaces with windows and the one on screen are shown, plus a dashed
@@ -178,13 +187,14 @@ Which workspaces exist when empty is up to AeroSpace: list them under
   pills overlap in a diagonal stack. Rest the pointer on a folded pill for a
   moment to unfold them all; they fold again when the pointer leaves the
   pills. The focused window's pill does not unfold them. A folded pill
-  shows a red dot instead of its notification count. Nothing folds while no
-  window of that workspace is focused, so the bar of a display you are not
-  working on shows full pills. Turned off, every group
+  shows a red dot instead of its notification count. With Normal or Compact,
+  nothing folds while no window of that workspace is focused, so the bar of a
+  display you are not working on shows full pills; Stacked folds all pills then.
+  Turned off, every group
   shows icons and the per-app pills follow the groups. The focused window's pill
   is highlighted, and clicking a pill focuses that window. Drag a pill onto a
-  workspace group (or **+**) to move that window there. Use the workspace
-  row to reach other workspaces. Turned off, pills are one per app as below.
+  workspace group (or **+**) to move and tile that window there. Use the
+  workspace row to reach other workspaces. Turned off, pills are one per app as below.
   Window menus list minimized windows too, marked "(minimized)".
 - **Minimized windows** sit in their own **–** group after the workspaces,
   one dimmed icon per window, and do not belong to a workspace. Click an
@@ -198,8 +208,10 @@ away and the pills remain on their own.
 
 AeroSpace does not report changes, so the bar re-reads it when an app is
 activated, when windows open, close or move, after each click or drop, and
-every 2 seconds. Set AeroSpace's `gaps.outer.bottom` to at least the bar height
-(e.g. 52), or tiled windows will reach under the bar.
+every 2 seconds. When the AeroSpace CLI is available, the bottom guard is off
+so the bar never resizes windows against AeroSpace's layout. Set AeroSpace's
+`gaps.outer.bottom` to at least the bar height (e.g. 52), or tiled windows
+will reach under the bar.
 
 ### Folders
 
@@ -235,17 +247,35 @@ for Activity Monitor, battery or disk for the matching System Settings page.
 Macs without a battery show no battery widget. Toggle with **Show System
 Stats** in the bar menu.
 
+### Icon and Pill Density
+
+Right-click empty bar space to configure three independent layouts:
+
+- **Pinned Icon Layout** controls shortcut icons, including running pins.
+- **Running App Icon Layout** controls newly running, unpinned apps next to
+  the pins.
+- **App Pill Layout** controls the titled app/window pills.
+
+Each offers **Normal**, **Compact**, and **Stacked**. Normal preserves the
+existing layout. Compact uses smaller icons and slots, or shorter pill titles
+and tighter pill spacing. Stacked overlaps the items in short diagonals;
+resting the pointer on a stack for a moment expands it so every icon or title
+is easy to reach, and leaving the row folds it again. Pinned and running-app
+stacks expand independently. Stacked pills collapse unfocused windows in every
+row, including rows where no window is focused; a focused pill keeps its title.
+The choices are saved and restored on the next launch.
+
 ### Pinned Apps
 
 Pinned apps are icons at the left of the bar that stay after the app quits.
 The workspace groups and pills start to their right.
 
-- **Idle pins are stacked.** Pinned apps that are not running overlap in a
-  diagonal stack at the far left to save space (from two idle pins on). Rest
-  the pointer on the stack for a moment and it unfolds to full-size icons;
-  it folds again when the pointer leaves the pin strip. Pins of running apps
-  stay at full size to the right of the stack, so a pin moves out of the
-  stack when its app starts.
+- **Idle pins are stacked by default.** With Normal or Compact density, pinned
+  apps that are not running overlap in a diagonal stack at the far left (from
+  two idle pins on). Resting the pointer on the stack for a moment unfolds it;
+  it folds again when the pointer leaves the pin strip. Running pins follow at
+  full size, so a pin moves out of the stack when its app starts. Choosing
+  Stacked density instead folds running and idle pins into one stack.
 - **Running apps that are not pinned** follow the pins after a thin
   divider, like in the Dock, in the order they were launched, whether or not
   they have a window. They leave when the app quits. Click works as for a
@@ -270,9 +300,8 @@ The workspace groups and pills start to their right.
   window.
 - If AeroSpace is not running, a click brings the app forward, like the Dock.
 - **Reorder**: right-click the icon, choose **Move Left**, **Move Right**,
-  **Move to Start**, or **Move to End**. With a stack, a pin moves among the
-  icons drawn next to it: idle pins within the stack, running pins among the
-  running ones.
+  **Move to Start**, or **Move to End**. A pin moves within its drawn stack or
+  inline group; Stacked density treats running and idle pins as one group.
 - **Unpin**: right-click the icon, choose **Unpin**.
 - **Windows and Quit**: while the app runs, the icon's right-click menu also
   lists its windows from every workspace (minimized ones included) and offers

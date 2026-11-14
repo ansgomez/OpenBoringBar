@@ -39,6 +39,15 @@ final class BarManager: ObservableObject {
     private let refreshDebounceInterval: TimeInterval = 0.10
 
     private static let hidesOffScreenWindowsDefaultsKey = "OpenBoringBar.hideOffScreenWindows"
+    private static let pinnedIconDensityDefaultsKey = "OpenBoringBar.pinnedIconDensity"
+    private static let runningAppIconDensityDefaultsKey = "OpenBoringBar.runningAppIconDensity"
+    private static let appPillDensityDefaultsKey = "OpenBoringBar.appPillDensity"
+    private static let adaptiveLayoutDefaultsKey = "OpenBoringBar.adaptiveLayoutEnabled"
+
+    private(set) var pinnedIconDensity: BarDensity
+    private(set) var runningAppIconDensity: BarDensity
+    private(set) var appPillDensity: BarDensity
+    private(set) var isAdaptiveLayoutEnabled: Bool
 
     /// Whether the bar ignores windows parked off-screen by window managers
     /// such as AeroSpace. On by default.
@@ -77,6 +86,12 @@ final class BarManager: ObservableObject {
         self.workspaceObservers = []
         self.hidesOffScreenWindows = UserDefaults.standard.object(
             forKey: Self.hidesOffScreenWindowsDefaultsKey
+        ) as? Bool ?? true
+        self.pinnedIconDensity = Self.storedDensity(forKey: Self.pinnedIconDensityDefaultsKey)
+        self.runningAppIconDensity = Self.storedDensity(forKey: Self.runningAppIconDensityDefaultsKey)
+        self.appPillDensity = Self.storedDensity(forKey: Self.appPillDensityDefaultsKey)
+        self.isAdaptiveLayoutEnabled = UserDefaults.standard.object(
+            forKey: Self.adaptiveLayoutDefaultsKey
         ) as? Bool ?? true
         self.displayStateBuilder.hidesOffScreenWindows = hidesOffScreenWindows
 
@@ -224,6 +239,46 @@ final class BarManager: ObservableObject {
     func setPinDisplayMode(_ mode: PinDisplayMode) {
         pinnedAppManager.setMode(mode)
         scheduleDisplayRefresh()
+    }
+
+    func setAdaptiveLayoutEnabled(_ isEnabled: Bool) {
+        guard isAdaptiveLayoutEnabled != isEnabled else {
+            return
+        }
+        isAdaptiveLayoutEnabled = isEnabled
+        UserDefaults.standard.set(isEnabled, forKey: Self.adaptiveLayoutDefaultsKey)
+        scheduleDisplayRefresh()
+    }
+
+    func setPinnedIconDensity(_ density: BarDensity) {
+        guard pinnedIconDensity != density else {
+            return
+        }
+        pinnedIconDensity = density
+        UserDefaults.standard.set(density.rawValue, forKey: Self.pinnedIconDensityDefaultsKey)
+        scheduleDisplayRefresh()
+    }
+
+    func setRunningAppIconDensity(_ density: BarDensity) {
+        guard runningAppIconDensity != density else {
+            return
+        }
+        runningAppIconDensity = density
+        UserDefaults.standard.set(density.rawValue, forKey: Self.runningAppIconDensityDefaultsKey)
+        scheduleDisplayRefresh()
+    }
+
+    func setAppPillDensity(_ density: BarDensity) {
+        guard appPillDensity != density else {
+            return
+        }
+        appPillDensity = density
+        UserDefaults.standard.set(density.rawValue, forKey: Self.appPillDensityDefaultsKey)
+        scheduleDisplayRefresh()
+    }
+
+    private static func storedDensity(forKey key: String) -> BarDensity {
+        UserDefaults.standard.string(forKey: key).flatMap(BarDensity.init(rawValue:)) ?? .normal
     }
 
     /// Pin click. Launches the app when it is not running. When it runs and
@@ -381,10 +436,8 @@ final class BarManager: ObservableObject {
               let drawnIndex = drawnPins.firstIndex(where: { $0.pin == item.pin }) else {
             return
         }
-        // Moves stay inside the pin's drawn group (the stack of idle pins,
-        // or the full-size pins), so every move changes what is drawn.
-        let group = FoldedStackLayout.moveGroup(isRunning: drawnPins.map(\.isRunning), index: drawnIndex)
-        let visiblePins = group.map { drawnPins[$0].pin }
+        // Inline and stacked layouts keep one order for every pin.
+        let visiblePins = drawnPins.map(\.pin)
         guard let index = visiblePins.firstIndex(of: item.pin) else {
             return
         }
@@ -616,7 +669,7 @@ final class BarManager: ObservableObject {
     }
 
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String) {
-        workspaceManager.moveWindow(windowID, toWorkspace: workspace)
+        workspaceManager.moveWindowAndTile(windowID, toWorkspace: workspace)
     }
 
     func focusAeroSpaceWindow(_ windowID: CGWindowID) {

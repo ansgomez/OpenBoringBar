@@ -1,7 +1,11 @@
 import CoreGraphics
 
-/// Decides whether the bottom guard should shrink a window so it ends above the bar.
+/// Decides when the bottom guard runs and whether it should shrink a window to end above the bar.
 enum BottomGuardFramePolicy {
+    static func shouldStart(isAeroSpaceAvailable: Bool) -> Bool {
+        !isAeroSpaceAvailable
+    }
+
     /// A window needs at least this much of its area on the display to be adjusted.
     /// Window managers such as AeroSpace hide windows by parking them almost entirely
     /// off-screen; those must be left alone.

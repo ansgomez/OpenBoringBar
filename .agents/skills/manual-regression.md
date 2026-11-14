@@ -11,8 +11,12 @@ Run these scenarios after successful build.
 ## 2) Multi-Display Bar Create/Remove
 
 - Attach two or more displays.
-- Confirm each display has a bottom bar.
-- Disconnect/reconnect displays and confirm bars are removed/recreated correctly.
+- With Show Bar On set to Every Display, confirm each display has a bottom bar.
+- Choose Main Display Only and confirm only the primary display keeps its bar;
+  the other panel disappears and no longer reserves bottom-window space.
+- Disconnect/reconnect displays and confirm bars are removed/recreated correctly,
+  including moving the single bar if the primary display changes. Restore Every
+  Display and confirm both bars return. Relaunch and verify the setting persists.
 
 ## 3) App Switch From Capsule
 
@@ -36,11 +40,20 @@ Run these scenarios after successful build.
 
 ## 6) Pinned And Running Apps
 
-- Pin an app, quit it, and verify its icon joins the stack of idle pins.
-- Rest the pointer on the stack; verify it unfolds and folds when the pointer
+- Pin an app, quit it, and verify its icon remains inline in Normal and
+  Compact, then joins the pin stack in Stacked.
+- Rest the pointer on a stack; verify it unfolds and folds when the pointer
   leaves the pin strip.
 - Launch an app that is not pinned; verify its icon appears after the pins
   and leaves when the app quits.
+- With Adaptive Layout on, start with a few icons and short pills, then add
+  windows and pins. Verify content stays full until needed, progresses through
+  Normal, Compact and Stacked, and adapts independently on each display.
+- Turn Adaptive Layout off. For each density picker, try Normal, Compact and
+  Stacked. Verify the settings persist, the two stacks expand independently,
+  and pin reorder commands work only on pinned apps.
+- For App Pill Layout, verify Compact shortens titles and Stacked folds pills
+  even when no window is focused. Hover to expand and verify every pill action.
 - With several pills in one workspace, move across the expanded row and briefly
   leave and re-enter it. Verify it does not collapse during those transitions,
   every deeper pill remains clickable, and a longer exit folds it again.
@@ -49,8 +62,9 @@ Run these scenarios after successful build.
 
 - Click a workspace group, then an icon in another group; verify the switch
   and the focus.
-- With three windows on a workspace, verify only the focused window has a
-  full pill, and that resting on a folded pill unfolds them.
+- With three windows on a workspace, verify Normal and Compact keep every
+  pill full. In Stacked, only the focused window has a full pill; resting on
+  a folded pill unfolds them.
 - Minimize a window; verify its icon appears in the "–" group at once. Click
   it and verify the window returns on the current workspace.
 - Drag a pill onto another workspace group and onto the "–" group.

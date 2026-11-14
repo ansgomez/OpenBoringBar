@@ -5,6 +5,14 @@ final class BottomGuardFramePolicyTests: XCTestCase {
     private let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
     private let panelHeight: CGFloat = 44
 
+    func testBottomGuardStartsWithoutAeroSpace() {
+        XCTAssertTrue(BottomGuardFramePolicy.shouldStart(isAeroSpaceAvailable: false))
+    }
+
+    func testBottomGuardDoesNotStartWithAeroSpace() {
+        XCTAssertFalse(BottomGuardFramePolicy.shouldStart(isAeroSpaceAvailable: true))
+    }
+
     func testWindowAboveBarIsLeftAlone() {
         let frame = CGRect(x: 0, y: 33, width: 756, height: 896)
         XCTAssertNil(BottomGuardFramePolicy.adjustedFrame(for: frame, displayBounds: display, panelHeight: panelHeight))

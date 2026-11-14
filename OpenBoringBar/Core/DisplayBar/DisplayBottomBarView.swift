@@ -15,6 +15,11 @@ struct DisplayBottomBarView: View {
     let runningUnpinnedApps: [PinnedAppItem]
     let pinStripMaxWidth: CGFloat
     let pinDisplayMode: PinDisplayMode
+    let pinnedIconDensity: BarDensity
+    let runningAppIconDensity: BarDensity
+    let appPillDensity: BarDensity
+    let isAdaptiveLayoutEnabled: Bool
+    let displayVisibility: BarDisplayVisibility
     let launchableApplications: [LaunchableApplicationItem]
     let isAutoCollapseEnabled: Bool
     let hidesOffScreenWindows: Bool
@@ -47,6 +52,11 @@ struct DisplayBottomBarView: View {
     /// Pin right-click: the item, the moves it allows, the event and view.
     let onShowPinMenu: (PinnedAppItem, Set<PinMove>, NSEvent, NSView) -> Void
     let onPinDisplayModeChanged: (PinDisplayMode) -> Void
+    let onAdaptiveLayoutToggled: (Bool) -> Void
+    let onDisplayVisibilityChanged: (BarDisplayVisibility) -> Void
+    let onPinnedIconDensityChanged: (BarDensity) -> Void
+    let onRunningAppIconDensityChanged: (BarDensity) -> Void
+    let onAppPillDensityChanged: (BarDensity) -> Void
     let onSwitch: (RunningAppItem) -> Void
     let onShowAppMenu: (pid_t, NSEvent, NSView) -> Void
     let onOpenApplication: (URL) -> Void
@@ -55,8 +65,8 @@ struct DisplayBottomBarView: View {
     let onAutoCollapseToggled: (Bool) -> Void
     let onHidesOffScreenWindowsToggled: (Bool) -> Void
     let onRequestQuit: () -> Void
-    /// Draw the idle-pin stack / the folded pills unfolded without a pointer
-    /// over them. Only for rendered documentation images.
+    /// Draw the configured icon stacks / folded pills unfolded without a
+    /// pointer over them. Only for rendered documentation images.
     var showsPinStackUnfolded = false
     var showsPillsUnfolded = false
 
@@ -96,6 +106,8 @@ struct DisplayBottomBarView: View {
                     DisplayBarPinnedStrip(
                         pinnedApps: pinnedApps,
                         runningApps: runningUnpinnedApps,
+                        pinnedDensity: pinnedIconDensity,
+                        runningDensity: runningAppIconDensity,
                         isAlwaysUnfolded: showsPinStackUnfolded,
                         maxWidth: pinStripMaxWidth,
                         onOpen: onOpenPinnedApp,
@@ -123,14 +135,14 @@ struct DisplayBottomBarView: View {
                                     onMoveWindow: onMoveWindowToWorkspace,
                                     onRestoreMinimizedWindow: onRestoreMinimizedWindow,
                                     onMinimizeWindow: onMinimizeWindow,
-                                    pills: { appPills(foldsIdle: true) }
+                                    pills: { appPills() }
                                 )
 
                                 if !pillsAreInWorkspaceGroup, !apps.isEmpty {
                                     Divider()
                                         .padding(.vertical, 9)
 
-                                    appPills(foldsIdle: false)
+                                    appPills()
                                 }
                             }
                             .padding(.trailing, 10)
@@ -150,7 +162,7 @@ struct DisplayBottomBarView: View {
                             )
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            appPills(foldsIdle: false)
+                            appPills()
                                 .padding(.trailing, 10)
                         }
                         .scrollBounceBehavior(.basedOnSize)
@@ -201,12 +213,12 @@ struct DisplayBottomBarView: View {
         }
     }
 
-    /// The pills. With `foldsIdle` (window pills of the workspace on screen)
-    /// unfocused windows fold to icon chips, see `DisplayBarPillRow`.
-    private func appPills(foldsIdle: Bool) -> some View {
+    /// Normal and Compact keep every window full; only Stacked folds pills.
+    private func appPills() -> some View {
         DisplayBarPillRow(
             apps: apps,
-            foldsIdle: foldsIdle && !showsPillsUnfolded,
+            density: appPillDensity,
+            foldsIdle: appPillDensity == .stacked && !showsPillsUnfolded,
             onSwitch: onSwitch,
             onHoverChanged: onAppHoverChanged,
             onShowAppMenu: onShowAppMenu
@@ -282,6 +294,65 @@ struct DisplayBottomBarView: View {
                 set: onHidesOffScreenWindowsToggled
             )
         )
+
+        Picker(
+            "Show Bar On",
+            selection: Binding(
+                get: { displayVisibility },
+                set: onDisplayVisibilityChanged
+            )
+        ) {
+            ForEach(BarDisplayVisibility.allCases, id: \.self) { visibility in
+                Text(visibility.menuTitle).tag(visibility)
+            }
+        }
+
+        Toggle(
+            "Adaptive Layout",
+            isOn: Binding(
+                get: { isAdaptiveLayoutEnabled },
+                set: onAdaptiveLayoutToggled
+            )
+        )
+
+        Picker(
+            "Pinned Icon Layout",
+            selection: Binding(
+                get: { pinnedIconDensity },
+                set: onPinnedIconDensityChanged
+            )
+        ) {
+            ForEach(BarDensity.allCases, id: \.self) { density in
+                Text(density.menuTitle).tag(density)
+            }
+        }
+        .disabled(isAdaptiveLayoutEnabled)
+
+        Picker(
+            "Running App Icon Layout",
+            selection: Binding(
+                get: { runningAppIconDensity },
+                set: onRunningAppIconDensityChanged
+            )
+        ) {
+            ForEach(BarDensity.allCases, id: \.self) { density in
+                Text(density.menuTitle).tag(density)
+            }
+        }
+        .disabled(isAdaptiveLayoutEnabled)
+
+        Picker(
+            "App Pill Layout",
+            selection: Binding(
+                get: { appPillDensity },
+                set: onAppPillDensityChanged
+            )
+        ) {
+            ForEach(BarDensity.allCases, id: \.self) { density in
+                Text(density.menuTitle).tag(density)
+            }
+        }
+        .disabled(isAdaptiveLayoutEnabled)
 
         Picker(
             "Show Pins On",
@@ -371,17 +442,14 @@ private struct DisplayBarStartButton: View {
     }
 }
 
-/// The pills of one bar, side by side.
-///
-/// With `foldsIdle` only the focused window keeps its full pill: the others
-/// shrink to an icon chip, and neighbouring chips overlap in short diagonals
-/// (`FoldedStackLayout`). Resting the pointer on a chip unfolds them all (the
-/// focused pill does not); they fold again when the pointer leaves the row.
-/// Nothing folds when no window of the row is focused.
+/// Normal keeps full titles, Compact shortens titles and spacing, and Stacked
+/// folds unfocused pills (or every pill when none is focused). Folded pills
+/// expand after a deliberate hover; brief exits do not fold them again.
 private struct DisplayBarPillRow: View {
     private static let spacing: CGFloat = 5
 
     let apps: [RunningAppItem]
+    let density: BarDensity
     let foldsIdle: Bool
     let onSwitch: (RunningAppItem) -> Void
     let onHoverChanged: (pid_t?, CGRect?) -> Void
@@ -393,15 +461,20 @@ private struct DisplayBarPillRow: View {
 
     var body: some View {
         let folded = foldsIdle
-            ? FoldedStackLayout.foldedFlags(isFrontmost: apps.map(\.isFrontmost), isExpanded: isExpanded)
+            ? FoldedStackLayout.foldedFlags(
+                isFrontmost: apps.map(\.isFrontmost),
+                isExpanded: isExpanded,
+                foldsWithoutFocus: density == .stacked
+            )
             : apps.map { _ in false }
         let positions = FoldedStackLayout.runPositions(isFolded: folded)
 
-        HStack(spacing: Self.spacing) {
+        HStack(spacing: density == .compact ? 3 : Self.spacing) {
             ForEach(Array(apps.enumerated()), id: \.element.id) { index, app in
                 let position = positions[index]
                 DisplayBarAppPill(
                     app: app,
+                    density: density,
                     isCompact: position != nil,
                     onSwitch: onSwitch,
                     onHoverChanged: onHoverChanged
@@ -500,73 +573,102 @@ private struct DisplayBarPillRow: View {
     }
 }
 
-/// Pinned app icons at the left of the bar, in one row. As wide as its
-/// icons, up to `maxWidth`; scrolls sideways past that.
-///
-/// Idle pins (apps that are not running) are folded into an overlapping
-/// diagonal stack at the far left (`FoldedStackLayout`). Resting the pointer
-/// on the stack unfolds it; it folds again when the pointer leaves the
-/// strip. Running pins follow at full size, then the running apps that are
-/// not pinned.
+private func barPinIconSlot(for density: BarDensity) -> CGFloat {
+    BarLayoutConstants.pinIconSlot(for: density)
+}
+
+private func barPinIconSize(for density: BarDensity) -> CGFloat {
+    BarLayoutConstants.pinIconSize(for: density)
+}
+
+private func barPinFoldedStep(for density: BarDensity) -> CGFloat {
+    BarLayoutConstants.pinFoldedStep(for: density)
+}
+
+/// Pinned and newly running app icons at the left of the bar. Normal and
+/// Compact keep icons inline; Stacked folds every configured group, with
+/// independent hover expansion for pins and newly running apps. The strip
+/// scrolls sideways past `maxWidth`.
 private struct DisplayBarPinnedStrip: View {
+    private enum StackGroup: Hashable {
+        case pins
+        case runningApps
+    }
+
     private static let runningSeparatorWidth: CGFloat = 7
     private static let stackAnimation = Animation.spring(response: 0.26, dampingFraction: 0.82)
 
     let pinnedApps: [PinnedAppItem]
     /// Running apps that are not pinned, drawn after the pins like in the Dock.
     let runningApps: [PinnedAppItem]
-    /// Unfolded without a pointer over it (rendered documentation images).
+    let pinnedDensity: BarDensity
+    let runningDensity: BarDensity
+    /// Unfolded without a pointer over either stack (documentation images).
     var isAlwaysUnfolded = false
     let maxWidth: CGFloat
     let onOpen: (PinnedAppItem) -> Void
     let onShowMenu: (PinnedAppItem, Set<PinMove>, NSEvent, NSView) -> Void
 
-    @State private var isHoverExpanded = false
+    @State private var expandedGroups: Set<StackGroup> = []
     @State private var unfoldTask: Task<Void, Never>?
 
-    private var isStackExpanded: Bool { isHoverExpanded || isAlwaysUnfolded }
+    private func isExpanded(_ group: StackGroup) -> Bool {
+        isAlwaysUnfolded || expandedGroups.contains(group)
+    }
 
     var body: some View {
         let isRunning = pinnedApps.map(\.isRunning)
-        let stacked = FoldedStackLayout.stackedIndexes(isRunning: isRunning).map { pinnedApps[$0] }
-        let inline = FoldedStackLayout.inlineIndexes(isRunning: isRunning).map { pinnedApps[$0] }
-        let slot = BarLayoutConstants.pinHitAreaSize
-        let stackWidth = FoldedStackLayout.width(count: stacked.count, isExpanded: isStackExpanded, iconSlot: slot)
+        let stackedPins = pinnedDensity == .stacked
+            ? FoldedStackLayout.stackedIndexes(
+                isRunning: isRunning,
+                includesRunning: true
+            ).map { pinnedApps[$0] }
+            : []
+        let inlinePins = pinnedDensity == .stacked
+            ? FoldedStackLayout.inlineIndexes(
+                isRunning: isRunning,
+                includesRunning: true
+            ).map { pinnedApps[$0] }
+            : pinnedApps
+        let pinSlot = barPinIconSlot(for: pinnedDensity)
+        let runningSlot = barPinIconSlot(for: runningDensity)
+        let hasRunningStack = runningDensity == .stacked
+            && FoldedStackLayout.isStacked(idleCount: runningApps.count)
+        let stackedRunning = hasRunningStack ? runningApps : []
+        let inlineRunning = hasRunningStack ? [] : runningApps
+        let pinStackWidth = FoldedStackLayout.width(
+            count: stackedPins.count,
+            isExpanded: isExpanded(.pins),
+            iconSlot: pinSlot,
+            foldedStep: barPinFoldedStep(for: pinnedDensity)
+        )
+        let runningStackWidth = FoldedStackLayout.width(
+            count: stackedRunning.count,
+            isExpanded: isExpanded(.runningApps),
+            iconSlot: runningSlot,
+            foldedStep: barPinFoldedStep(for: runningDensity)
+        )
         let hasSeparator = !pinnedApps.isEmpty && !runningApps.isEmpty
-        let contentWidth = stackWidth
-            + CGFloat(inline.count + runningApps.count) * slot
+        let contentWidth = pinStackWidth
+            + CGFloat(inlinePins.count) * pinSlot
+            + runningStackWidth
+            + CGFloat(inlineRunning.count) * runningSlot
             + (hasSeparator ? Self.runningSeparatorWidth : 0)
 
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 0) {
-                if !stacked.isEmpty {
-                    ZStack(alignment: .leading) {
-                        ForEach(Array(stacked.enumerated()), id: \.element.id) { position, item in
-                            let offset = FoldedStackLayout.offset(
-                                index: position,
-                                isExpanded: isStackExpanded,
-                                iconSlot: slot
-                            )
-                            icon(for: item, position: position, groupCount: stacked.count)
-                                .offset(x: offset.width, y: offset.height)
-                                // Later icons lie on top, like the front of a pile.
-                                .zIndex(Double(position))
-                        }
-                    }
-                    .frame(width: stackWidth, alignment: .leading)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .onHover { isHovering in
-                        if isHovering {
-                            scheduleUnfold()
-                        } else {
-                            unfoldTask?.cancel()
-                        }
-                    }
+                if !stackedPins.isEmpty {
+                    stackedIcons(stackedPins, group: .pins, density: pinnedDensity)
                 }
 
-                ForEach(Array(inline.enumerated()), id: \.element.id) { position, item in
-                    icon(for: item, position: position, groupCount: inline.count)
+                ForEach(Array(inlinePins.enumerated()), id: \.element.id) { position, item in
+                    icon(
+                        for: item,
+                        position: position,
+                        groupCount: inlinePins.count,
+                        density: pinnedDensity,
+                        allowsMoves: true
+                    )
                 }
 
                 if hasSeparator {
@@ -575,42 +677,108 @@ private struct DisplayBarPinnedStrip: View {
                         .frame(width: Self.runningSeparatorWidth)
                 }
 
-                ForEach(runningApps) { item in
-                    // No moves: these are not pins.
-                    icon(for: item, position: 0, groupCount: 1)
+                if !stackedRunning.isEmpty {
+                    stackedIcons(stackedRunning, group: .runningApps, density: runningDensity)
+                }
+
+                ForEach(Array(inlineRunning.enumerated()), id: \.element.id) { position, item in
+                    icon(
+                        for: item,
+                        position: position,
+                        groupCount: inlineRunning.count,
+                        density: runningDensity,
+                        allowsMoves: false
+                    )
                 }
             }
             .frame(maxHeight: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: min(contentWidth, maxWidth))
-        // Folding only when the pointer leaves the whole strip keeps the
-        // running pins still while the pointer travels to them.
+        // Keep expanded groups open while the pointer travels within the strip.
         .onHover { isHovering in
             if !isHovering {
                 fold()
             }
         }
-        .onChange(of: stacked.isEmpty) { _, isEmpty in
+        .onChange(of: stackedPins.isEmpty) { _, isEmpty in
             if isEmpty {
-                fold()
+                fold(.pins)
+            }
+        }
+        .onChange(of: stackedRunning.isEmpty) { _, isEmpty in
+            if isEmpty {
+                fold(.runningApps)
+            }
+        }
+        .onDisappear {
+            unfoldTask?.cancel()
+        }
+    }
+
+    private func stackedIcons(
+        _ items: [PinnedAppItem],
+        group: StackGroup,
+        density: BarDensity
+    ) -> some View {
+        let slot = barPinIconSlot(for: density)
+        let expanded = isExpanded(group)
+        let width = FoldedStackLayout.width(
+            count: items.count,
+            isExpanded: expanded,
+            iconSlot: slot,
+            foldedStep: barPinFoldedStep(for: density)
+        )
+
+        return ZStack(alignment: .leading) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { position, item in
+                let offset = FoldedStackLayout.offset(
+                    index: position,
+                    isExpanded: expanded,
+                    iconSlot: slot,
+                    foldedStep: barPinFoldedStep(for: density)
+                )
+                icon(
+                    for: item,
+                    position: position,
+                    groupCount: items.count,
+                    density: density,
+                    allowsMoves: group == .pins
+                )
+                .offset(x: offset.width, y: offset.height)
+                .zIndex(Double(position))
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onHover { isHovering in
+            if isHovering {
+                scheduleUnfold(group)
+            } else {
+                unfoldTask?.cancel()
             }
         }
     }
 
-    /// `position` and `groupCount` are within the pin's drawn group (the
-    /// stack or the full-size pins): moves stay inside that group.
-    private func icon(for item: PinnedAppItem, position: Int, groupCount: Int) -> some View {
+    private func icon(
+        for item: PinnedAppItem,
+        position: Int,
+        groupCount: Int,
+        density: BarDensity,
+        allowsMoves: Bool
+    ) -> some View {
         DisplayBarPinnedIcon(
             item: item,
-            isFirst: position == 0,
-            isLast: position == groupCount - 1,
+            density: density,
+            isFirst: !allowsMoves || position == 0,
+            isLast: !allowsMoves || position == groupCount - 1,
             onOpen: onOpen,
             onShowMenu: onShowMenu
         )
     }
 
-    private func scheduleUnfold() {
+    private func scheduleUnfold(_ group: StackGroup) {
         unfoldTask?.cancel()
         unfoldTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(FoldedStackLayout.hoverIntentDelay * 1_000_000_000))
@@ -618,18 +786,28 @@ private struct DisplayBarPinnedStrip: View {
                 return
             }
             withAnimation(Self.stackAnimation) {
-                isHoverExpanded = true
+                expandedGroups.insert(group)
             }
+        }
+    }
+
+    private func fold(_ group: StackGroup) {
+        unfoldTask?.cancel()
+        guard expandedGroups.contains(group) else {
+            return
+        }
+        withAnimation(Self.stackAnimation) {
+            _ = expandedGroups.remove(group)
         }
     }
 
     private func fold() {
         unfoldTask?.cancel()
-        guard isHoverExpanded else {
+        guard !expandedGroups.isEmpty else {
             return
         }
         withAnimation(Self.stackAnimation) {
-            isHoverExpanded = false
+            expandedGroups.removeAll()
         }
     }
 }
@@ -651,6 +829,7 @@ private enum DisplayBarPinIconCache {
 
 private struct DisplayBarPinnedIcon: View {
     let item: PinnedAppItem
+    let density: BarDensity
     let isFirst: Bool
     let isLast: Bool
     let onOpen: (PinnedAppItem) -> Void
@@ -679,8 +858,8 @@ private struct DisplayBarPinnedIcon: View {
                     .interpolation(.high)
                     .scaledToFit()
                     .frame(
-                        width: BarLayoutConstants.pinIconSize,
-                        height: BarLayoutConstants.pinIconSize
+                        width: barPinIconSize(for: density),
+                        height: barPinIconSize(for: density)
                     )
 
                 Circle()
@@ -691,7 +870,7 @@ private struct DisplayBarPinnedIcon: View {
                     )
             }
             .frame(
-                width: BarLayoutConstants.pinHitAreaSize,
+                width: barPinIconSlot(for: density),
                 height: BarLayoutConstants.pinHitAreaSize
             )
             .background(
@@ -719,11 +898,14 @@ private struct DisplayBarPinnedIcon: View {
 }
 
 private struct DisplayBarAppPill: View {
-    private static let appNameMaxWidth: CGFloat = 140
-
     let app: RunningAppItem
+    let density: BarDensity
     /// Icon only, no title or badge: a folded pill of an unfocused window.
     var isCompact = false
+
+    private var appNameMaxWidth: CGFloat {
+        density == .compact ? 90 : 140
+    }
     let onSwitch: (RunningAppItem) -> Void
     let onHoverChanged: (pid_t?, CGRect?) -> Void
 
@@ -731,7 +913,7 @@ private struct DisplayBarAppPill: View {
 
     var body: some View {
         Button(action: { onSwitch(app) }) {
-            HStack(spacing: 8) {
+            HStack(spacing: density == .compact ? 6 : 8) {
                 DisplayBarAppIcon(processID: app.processID, bundleIdentifier: app.bundleIdentifier)
 
                 if !isCompact {
@@ -741,7 +923,7 @@ private struct DisplayBarAppPill: View {
                         .foregroundStyle(app.isFrontmost ? Color.black : Color.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(maxWidth: Self.appNameMaxWidth, alignment: .leading)
+                        .frame(maxWidth: appNameMaxWidth, alignment: .leading)
                         .contentTransition(.opacity)
                 }
 
@@ -757,7 +939,7 @@ private struct DisplayBarAppPill: View {
                     )
                 }
             }
-            .padding(.horizontal, isCompact ? 5 : 8)
+            .padding(.horizontal, isCompact ? 5 : (density == .compact ? 6 : 8))
             .padding(.vertical, 6)
             .frame(alignment: .leading)
             // A folded pill has no room for the count: a dot says "unread".

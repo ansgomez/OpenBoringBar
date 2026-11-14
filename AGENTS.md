@@ -127,6 +127,7 @@ OpenBoringBar/
       AppRuntimeCoordinator.swift
     Bar/
       ActiveWindowBottomGuardManager.swift
+      AdaptiveBarLayout.swift
       AeroSpaceStateRetentionRule.swift
       AeroSpaceWorkspaceManager.swift
       AppUsageCalculator.swift
@@ -174,6 +175,8 @@ OpenBoringBar/
         AppUsageSeed.swift
         AppUsageSnapshot.swift
         AppWindowPreviewItem.swift
+        BarDensity.swift
+        BarDisplayVisibility.swift
         BarModels.swift
         BatteryStatus.swift
         CPUTicks.swift
@@ -224,10 +227,12 @@ OpenBoringBar/
     Info.plist
     Assets.xcassets/
 OpenBoringBarTests/
+  AdaptiveBarLayoutTests.swift
   AeroSpaceClientTests.swift
   AeroSpaceOutputParserTests.swift
   AeroSpaceStateRetentionRuleTests.swift
   AppUsageTests.swift
+  BarDisplayVisibilityTests.swift
   BottomGuardFramePolicyTests.swift
   FoldedStackLayoutTests.swift
   FolderPeekTests.swift
@@ -263,12 +268,15 @@ OpenBoringBarTests/
    each pin change. Pin traffic stays inside `Core/Bar`, so it adds no
    `AppEvent` cases.
 3. Pins are never deleted automatically; unresolved pins are kept and hidden.
-   Idle pins (app not running) are drawn as a folded diagonal stack at the
-   far left; `FoldedStackLayout` (`Core/Bar`, pure, unit-tested) holds the
-   rules and geometry, `DisplayBarPinnedStrip` draws it. Resting the
-   pointer on the stack (`hoverIntentDelay`) unfolds it; leaving the strip
-   folds it. Move Left/Right act within the pin's drawn group
-   (`FoldedStackLayout.moveGroup`, used by the view and `BarManager.movePin`).
+   `BarDensity` (`Core/Domain/Models`) independently configures pinned icons,
+   running unpinned icons and app pills as Normal, Compact or Stacked;
+   `BarManager` persists those choices through `UserDefaults`. Normal and
+   Compact keep every icon inline; Stacked folds all pins and gives running
+   unpinned apps their own independent stack. `FoldedStackLayout`
+   (`Core/Bar`, pure, unit-tested) holds the rules and geometry;
+   `DisplayBarPinnedStrip` draws it. Resting the pointer on a stack
+   (`hoverIntentDelay`) unfolds that group; leaving the strip folds both.
+   Every layout shares one pin order for Move Left/Right.
    Running regular apps that match no pin of the bar follow the pins in the
    strip (`DisplayState.runningUnpinnedApps`, `PinnedAppItem.isPinned` false,
    chosen by `PinnedAppMatcher.unpinnedRunningApps`).
@@ -402,15 +410,27 @@ shown, so that window can be found again.
    does not wait for the next AeroSpace read.
    A click restores onto the workspace shown on that bar; a drop on the
    group minimizes the window (`aerospace macos-native-minimize`).
-5. Folded pills: with the groups shown, `DisplayBarPillRow` keeps the full
-   pill only for the focused window; the others are icon chips that overlap
-   (`FoldedStackLayout.foldedFlags`, `runPositions`). Resting the pointer on
-   a chip for `pillHoverIntentDelay` unfolds the row; leaving folds it only
-   after `pillFoldIntentDelay`, and re-entering cancels the pending fold.
-   Nothing folds in a row without a focused window (for example the bar of
-   the display that does not have focus). The row owns its unfolded state
-   and is re-created per workspace.
-6. Off-screen windows: `OffScreenWindowRule` hides pills for apps whose
+5. Folded pills: Normal and Compact keep every pill full. Stacked keeps only
+   the focused pill full, or folds every pill when none is focused; chips
+   overlap using `FoldedStackLayout.foldedFlags` and `runPositions`. Resting
+   the pointer on a chip for `pillHoverIntentDelay` unfolds the row; leaving
+   folds it only after `pillFoldIntentDelay`, and re-entering cancels the
+   pending fold. Compact shortens titles and tightens spacing. The row owns
+   its unfolded state and is re-created per workspace.
+6. Adaptive layout: `AdaptiveBarLayout` (`Core/Bar`, unit-tested) measures the
+   complete content independently for each display and selects Normal,
+   Compact, or Stacked, in that order, based on the first one that fits. It is
+   on by default (`OpenBoringBar.adaptiveLayoutEnabled`); manual density
+   pickers apply when it is off. Scroll views remain the overflow fallback.
+7. Display visibility: `DisplayPanelController` persists
+   `OpenBoringBar.displayVisibility` (`BarDisplayVisibility`). Every Display
+   is the default; Main Display Only filters states to the primary screen
+   (`NSScreen.screens.first`, also used for main-display pins). Filtering
+   happens before panel synchronization, so hidden displays close panels and
+   previews. Every hidden state posts zero bar height, even when it never had
+   a panel after restoring the setting at launch; disconnected panels use the
+   existing cleanup path.
+8. Off-screen windows: `OffScreenWindowRule` hides pills for apps whose
    windows are all parked by AeroSpace; window cycling and the pill window
    menu deliberately ignore that rule.
 
@@ -492,8 +512,8 @@ After every code change:
    - multi-display bar create/remove
    - app switch from capsule
    - bottom guard behavior for frontmost window
-   - pinned apps (pin, open, unpin, Show Pins On modes), the idle-pin stack
-     and the running apps after the pins
+   - pinned apps (pin, open, unpin, Show Pins On modes), the configurable
+     pin/running-app stacks, and pill density settings
    - pin click with AeroSpace (focus here, new window here, Shift-click)
    - Start menu (favorites, frequent apps, all apps, folders, a layout)
    - workspace groups (switch, drag to move, folded pills, the "–" group

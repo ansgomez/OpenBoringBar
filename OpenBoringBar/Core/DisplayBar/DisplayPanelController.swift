@@ -5,12 +5,14 @@ import UniformTypeIdentifiers
 
 final class DisplayPanelController {
     private static let autoCollapseDefaultsKey = "OpenBoringBar.autoCollapseEnabled"
+    private static let displayVisibilityDefaultsKey = "OpenBoringBar.displayVisibility"
     /// Hover previews are off; the pill's right-click menu lists windows instead.
     private static let isHoverPreviewEnabled = false
 
     private let barManager: BarManager
     private let eventBus: AppEventBus
     private var panelStateCancellable: AnyCancellable?
+    private var folderContentCancellable: AnyCancellable?
     private var windowsByDisplayID: [CGDirectDisplayID: DisplayPanelWindow] = [:]
     private var previewContextsByDisplayID: [CGDirectDisplayID: DisplayPreviewContext] = [:]
     private var panelHeightByDisplayID: [CGDirectDisplayID: CGFloat] = [:]
@@ -21,6 +23,7 @@ final class DisplayPanelController {
     private var panelTransitionWorkItemByDisplayID: [CGDirectDisplayID: DispatchWorkItem] = [:]
     private var pointerPollTimer: Timer?
     private var isAutoCollapseEnabled: Bool
+    private var displayVisibility: BarDisplayVisibility
 
     init(barManager: BarManager, eventBus: AppEventBus) {
         self.barManager = barManager
@@ -28,6 +31,9 @@ final class DisplayPanelController {
         self.isAutoCollapseEnabled = UserDefaults.standard.bool(
             forKey: Self.autoCollapseDefaultsKey
         )
+        self.displayVisibility = UserDefaults.standard.string(
+            forKey: Self.displayVisibilityDefaultsKey
+        ).flatMap(BarDisplayVisibility.init(rawValue:)) ?? .everyDisplay
     }
 
     deinit {
@@ -58,6 +64,19 @@ final class DisplayPanelController {
                 self?.syncPanels(with: states, launchableApplications: launchableApplications)
             }
 
+        folderContentCancellable = barManager.folderPeekManager.$folders
+            .dropFirst()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                self.syncPanels(
+                    with: self.barManager.displayStates,
+                    launchableApplications: self.barManager.launchableApplications
+                )
+            }
+
         syncPanels(
             with: barManager.displayStates,
             launchableApplications: barManager.launchableApplications
@@ -67,6 +86,8 @@ final class DisplayPanelController {
     func stop() {
         panelStateCancellable?.cancel()
         panelStateCancellable = nil
+        folderContentCancellable?.cancel()
+        folderContentCancellable = nil
         stopPointerPolling()
 
         for displayID in windowsByDisplayID.keys {
@@ -94,7 +115,12 @@ final class DisplayPanelController {
         with states: [DisplayState],
         launchableApplications: [LaunchableApplicationItem]
     ) {
-        let activeDisplayIDs = Set(states.map(\.id))
+        let mainDisplayID = NSScreen.screens.first?.displayID
+        let stateDisplayIDs = Set(states.map(\.id))
+        let visibleStates = states.filter {
+            displayVisibility.includes(displayID: $0.id, mainDisplayID: mainDisplayID)
+        }
+        let activeDisplayIDs = Set(visibleStates.map(\.id))
 
         for (displayID, panel) in Array(windowsByDisplayID) where !activeDisplayIDs.contains(displayID) {
             cancelCollapseHideWorkItem(for: displayID)
@@ -105,15 +131,26 @@ final class DisplayPanelController {
             isBarHoveringByDisplayID.removeValue(forKey: displayID)
             isCollapsedByDisplayID.removeValue(forKey: displayID)
             panelTransitionTargetCollapsedByDisplayID.removeValue(forKey: displayID)
-            postDisplayHeight(0, for: displayID, force: true)
-            panelHeightByDisplayID.removeValue(forKey: displayID)
+            if !stateDisplayIDs.contains(displayID) {
+                postDisplayHeight(0, for: displayID, force: true)
+                panelHeightByDisplayID.removeValue(forKey: displayID)
+            }
+        }
+
+        // A hidden display may never have had a panel, notably when Main
+        // Display Only was restored at launch. Its guard still needs zero.
+        for displayID in displayVisibility.hiddenDisplayIDs(
+            Array(stateDisplayIDs),
+            mainDisplayID: mainDisplayID
+        ) {
+            postDisplayHeight(0, for: displayID)
         }
 
         for displayID in Array(previewContextsByDisplayID.keys) where !activeDisplayIDs.contains(displayID) {
             closePreviewContext(for: displayID)
         }
 
-        for state in states {
+        for state in visibleStates {
             guard let screen = NSScreen.screens.first(where: { $0.displayID == state.id }) else {
                 continue
             }
@@ -157,7 +194,7 @@ final class DisplayPanelController {
 
         let panel = DisplayPanelWindow(
             contentRect: .zero,
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -225,6 +262,57 @@ final class DisplayPanelController {
         refreshAutoCollapsePresentation(animated: true)
     }
 
+    private func adaptiveLayout(
+        apps: [RunningAppItem],
+        pinnedApps: [PinnedAppItem],
+        runningUnpinnedApps: [PinnedAppItem],
+        workspaceGroups: [WorkspaceGroup],
+        minimizedWindows: [MinimizedWindow],
+        emptyWorkspaceTarget: String?,
+        barWidth: CGFloat
+    ) -> AdaptiveBarLayout.Result? {
+        guard barManager.isAdaptiveLayoutEnabled else {
+            return nil
+        }
+
+        let folderContent: AdaptiveBarLayout.FolderContent
+        if !barManager.showsFolders {
+            folderContent = .hidden
+        } else if barManager.folderPeekManager.folders.isEmpty {
+            folderContent = .addButton
+        } else if barManager.folderPeekManager.barFolders.isEmpty {
+            folderContent = .empty
+        } else {
+            folderContent = .icons(barManager.folderPeekManager.barFolders.count)
+        }
+
+        let content = AdaptiveBarLayout.Content(
+            pinnedRunningStates: pinnedApps.map(\.isRunning),
+            runningUnpinnedCount: runningUnpinnedApps.count,
+            pills: apps.map {
+                AdaptiveBarLayout.Pill(
+                    name: $0.name,
+                    isFrontmost: $0.isFrontmost,
+                    badgeCount: $0.notificationBadgeCount
+                )
+            },
+            workspaces: workspaceGroups.map {
+                AdaptiveBarLayout.Workspace(
+                    name: $0.name,
+                    isVisible: $0.isVisible,
+                    windowCount: $0.windows.count
+                )
+            },
+            minimizedWindowCount: minimizedWindows.count,
+            hasEmptyWorkspaceTarget: emptyWorkspaceTarget != nil,
+            showsWorkspaces: barManager.isAeroSpaceAvailable && barManager.showsWorkspaces,
+            pillsFollowWorkspace: barManager.pillsFollowWorkspace,
+            folderContent: folderContent,
+            showsSystemStats: barManager.showsSystemStats
+        )
+        return AdaptiveBarLayout.resolve(barWidth: barWidth, content: content)
+    }
+
     private func updateContent(
         of panel: DisplayPanelWindow,
         displayID: CGDirectDisplayID,
@@ -237,13 +325,28 @@ final class DisplayPanelController {
         barWidth: CGFloat,
         launchableApplications: [LaunchableApplicationItem]
     ) {
+        let layout = adaptiveLayout(
+            apps: apps,
+            pinnedApps: pinnedApps,
+            runningUnpinnedApps: runningUnpinnedApps,
+            workspaceGroups: workspaceGroups,
+            minimizedWindows: minimizedWindows,
+            emptyWorkspaceTarget: emptyWorkspaceTarget,
+            barWidth: barWidth
+        )
         let content = AnyView(
             DisplayBottomBarView(
                 apps: apps,
                 pinnedApps: pinnedApps,
                 runningUnpinnedApps: runningUnpinnedApps,
-                pinStripMaxWidth: barWidth * BarLayoutConstants.pinStripMaxWidthFraction,
+                pinStripMaxWidth: layout?.pinStripMaxWidth
+                    ?? barWidth * BarLayoutConstants.pinStripMaxWidthFraction,
                 pinDisplayMode: barManager.pinDisplayMode,
+                pinnedIconDensity: layout?.pinnedIconDensity ?? barManager.pinnedIconDensity,
+                runningAppIconDensity: layout?.runningAppIconDensity ?? barManager.runningAppIconDensity,
+                appPillDensity: layout?.appPillDensity ?? barManager.appPillDensity,
+                isAdaptiveLayoutEnabled: barManager.isAdaptiveLayoutEnabled,
+                displayVisibility: displayVisibility,
                 launchableApplications: launchableApplications,
                 isAutoCollapseEnabled: isAutoCollapseEnabled,
                 hidesOffScreenWindows: barManager.hidesOffScreenWindows,
@@ -322,6 +425,21 @@ final class DisplayPanelController {
                 },
                 onPinDisplayModeChanged: { [barManager] mode in
                     barManager.setPinDisplayMode(mode)
+                },
+                onAdaptiveLayoutToggled: { [barManager] isEnabled in
+                    barManager.setAdaptiveLayoutEnabled(isEnabled)
+                },
+                onDisplayVisibilityChanged: { [weak self] visibility in
+                    self?.setDisplayVisibility(visibility)
+                },
+                onPinnedIconDensityChanged: { [barManager] density in
+                    barManager.setPinnedIconDensity(density)
+                },
+                onRunningAppIconDensityChanged: { [barManager] density in
+                    barManager.setRunningAppIconDensity(density)
+                },
+                onAppPillDensityChanged: { [barManager] density in
+                    barManager.setAppPillDensity(density)
                 },
                 onSwitch: { [barManager] app in
                     if app.isMinimized, let windowID = app.windowID {
@@ -404,6 +522,18 @@ final class DisplayPanelController {
             launchableApplications: barManager.launchableApplications
         )
         refreshAutoCollapsePresentation(animated: true)
+    }
+
+    private func setDisplayVisibility(_ visibility: BarDisplayVisibility) {
+        guard displayVisibility != visibility else {
+            return
+        }
+        displayVisibility = visibility
+        UserDefaults.standard.set(visibility.rawValue, forKey: Self.displayVisibilityDefaultsKey)
+        syncPanels(
+            with: barManager.displayStates,
+            launchableApplications: barManager.launchableApplications
+        )
     }
 
     private func startPointerPollingIfNeeded() {

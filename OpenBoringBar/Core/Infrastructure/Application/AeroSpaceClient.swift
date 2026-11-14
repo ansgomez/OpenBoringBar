@@ -7,6 +7,7 @@ protocol AeroSpaceControlling {
     /// Current state, or `.empty` when AeroSpace is missing or does not answer.
     func fetchState() -> AeroSpaceState
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String)
+    func moveWindowAndTile(_ windowID: CGWindowID, toWorkspace workspace: String)
     func focusWindow(_ windowID: CGWindowID)
     func switchToWorkspace(_ workspace: String)
     func minimizeWindow(_ windowID: CGWindowID)
@@ -56,6 +57,13 @@ final class AeroSpaceClient: AeroSpaceControlling {
 
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String) {
         _ = run(Self.moveWindowArguments(windowID: windowID, workspace: workspace))
+    }
+
+    func moveWindowAndTile(_ windowID: CGWindowID, toWorkspace workspace: String) {
+        guard run(Self.moveWindowArguments(windowID: windowID, workspace: workspace)) != nil else {
+            return
+        }
+        _ = run(["layout", "--window-id", String(windowID), "tiling"])
     }
 
     static func moveWindowArguments(windowID: CGWindowID, workspace: String) -> [String] {

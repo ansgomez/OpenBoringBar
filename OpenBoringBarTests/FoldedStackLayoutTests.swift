@@ -77,8 +77,64 @@ final class FoldedStackLayoutTests: XCTestCase {
         XCTAssertEqual(FoldedStackLayout.runPositions(isFolded: []), [])
     }
 
+    func testFullPinStackIncludesRunningPinsAndSupportsReordering() {
+        let isRunning = [false, true, false, true]
+        XCTAssertEqual(
+            FoldedStackLayout.stackedIndexes(isRunning: isRunning, includesRunning: true),
+            [0, 1, 2, 3]
+        )
+        XCTAssertEqual(FoldedStackLayout.inlineIndexes(isRunning: isRunning, includesRunning: true), [])
+        XCTAssertEqual(
+            FoldedStackLayout.moveGroup(isRunning: isRunning, index: 1, includesRunning: true),
+            [0, 1, 2, 3]
+        )
+    }
+
+    func testFullPinStackLeavesASinglePinInline() {
+        XCTAssertEqual(FoldedStackLayout.stackedIndexes(isRunning: [true], includesRunning: true), [])
+        XCTAssertEqual(FoldedStackLayout.inlineIndexes(isRunning: [true], includesRunning: true), [0])
+    }
+
+    func testCompactFoldedStackUsesTheConfiguredStep() {
+        XCTAssertEqual(
+            FoldedStackLayout.width(count: 4, isExpanded: false, iconSlot: 24, foldedStep: 7),
+            45
+        )
+        XCTAssertEqual(
+            FoldedStackLayout.offset(index: 3, isExpanded: false, iconSlot: 24, foldedStep: 7).width,
+            21
+        )
+    }
+
     func testCrowdedPillHoverHasEntryIntentAndExitGrace() {
         XCTAssertGreaterThan(FoldedStackLayout.pillHoverIntentDelay, FoldedStackLayout.hoverIntentDelay)
         XCTAssertGreaterThan(FoldedStackLayout.pillFoldIntentDelay, FoldedStackLayout.pillHoverIntentDelay)
+    }
+
+    func testStackedPillsCanFoldWithoutAFocusedWindow() {
+        XCTAssertEqual(
+            FoldedStackLayout.foldedFlags(
+                isFrontmost: [false, false],
+                isExpanded: false,
+                foldsWithoutFocus: true
+            ),
+            [true, true]
+        )
+        XCTAssertEqual(
+            FoldedStackLayout.foldedFlags(
+                isFrontmost: [false, true, false],
+                isExpanded: false,
+                foldsWithoutFocus: true
+            ),
+            [true, false, true]
+        )
+        XCTAssertEqual(
+            FoldedStackLayout.foldedFlags(
+                isFrontmost: [false, false],
+                isExpanded: true,
+                foldsWithoutFocus: true
+            ),
+            [false, false]
+        )
     }
 }
