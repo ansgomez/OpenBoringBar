@@ -21,9 +21,12 @@ enum FoldedStackLayout {
     static let pillOverlap: CGFloat = 15
     /// Height difference within a diagonal of folded pills.
     static let pillRise: CGFloat = 6
-    /// The pointer must rest on a stack this long before it unfolds, so
-    /// passing over it does not move the bar.
+    /// The pointer must rest on an icon stack this long before it unfolds.
     static let hoverIntentDelay: TimeInterval = 0.13
+    /// Crowded pill rows need a more deliberate pause before they expand.
+    static let pillHoverIntentDelay: TimeInterval = 0.35
+    /// A brief exit while crossing pills must not collapse the row.
+    static let pillFoldIntentDelay: TimeInterval = 0.45
 
     // MARK: Pins
 

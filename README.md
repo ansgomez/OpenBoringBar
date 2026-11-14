@@ -25,6 +25,8 @@ Compared with the original project:
   of jumping elsewhere.
 - **Folded stacks.** Idle pins and the unfocused windows' pills fold into a
   diagonal stack to save space and unfold when the pointer rests on them.
+  Crowded pill rows tolerate brief pointer exits so deeper windows stay easy
+  to select.
 - **Minimized windows** get their own **–** group instead of floating over
   every workspace; minimizing and restoring are instant.
 - **Start menu** (Apple-logo button) with favorites, frequently used apps,

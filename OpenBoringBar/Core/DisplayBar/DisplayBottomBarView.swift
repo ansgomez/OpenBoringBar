@@ -389,6 +389,7 @@ private struct DisplayBarPillRow: View {
 
     @State private var isExpanded = false
     @State private var unfoldTask: Task<Void, Never>?
+    @State private var foldTask: Task<Void, Never>?
 
     var body: some View {
         let folded = foldsIdle
@@ -412,14 +413,14 @@ private struct DisplayBarPillRow: View {
                 )
                 // Before the negative padding, so the whole chip reacts.
                 .onHover { isHovering in
+                    guard isHovering else {
+                        return
+                    }
+                    cancelScheduledFold()
                     guard position != nil else {
                         return
                     }
-                    if isHovering {
-                        scheduleUnfold()
-                    } else {
-                        unfoldTask?.cancel()
-                    }
+                    scheduleUnfold()
                 }
                 // A folded pill covers part of the folded one before it.
                 .padding(.leading, (position ?? 0) > 0 ? -FoldedStackLayout.pillOverlap : 0)
@@ -435,29 +436,61 @@ private struct DisplayBarPillRow: View {
         }
         // Focus moving to another window folds and unfolds pills too.
         .animation(DisplayBottomBarAnimation.appListMutation, value: folded)
+        .contentShape(Rectangle())
         .onHover { isHovering in
-            if !isHovering {
-                fold()
+            if isHovering {
+                cancelScheduledFold()
+            } else {
+                scheduleFold()
             }
         }
         .onDisappear(perform: fold)
     }
 
     private func scheduleUnfold() {
-        unfoldTask?.cancel()
+        guard !isExpanded, unfoldTask == nil else {
+            return
+        }
+        cancelScheduledFold()
         unfoldTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(FoldedStackLayout.hoverIntentDelay * 1_000_000_000))
+            try? await Task.sleep(nanoseconds: UInt64(FoldedStackLayout.pillHoverIntentDelay * 1_000_000_000))
             guard !Task.isCancelled else {
                 return
             }
+            unfoldTask = nil
             withAnimation(DisplayBottomBarAnimation.appListMutation) {
                 isExpanded = true
             }
         }
     }
 
+    private func scheduleFold() {
+        unfoldTask?.cancel()
+        unfoldTask = nil
+        guard isExpanded, foldTask == nil else {
+            return
+        }
+        foldTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(FoldedStackLayout.pillFoldIntentDelay * 1_000_000_000))
+            guard !Task.isCancelled else {
+                return
+            }
+            foldTask = nil
+            withAnimation(DisplayBottomBarAnimation.appListMutation) {
+                isExpanded = false
+            }
+        }
+    }
+
+    private func cancelScheduledFold() {
+        foldTask?.cancel()
+        foldTask = nil
+    }
+
     private func fold() {
         unfoldTask?.cancel()
+        unfoldTask = nil
+        cancelScheduledFold()
         guard isExpanded else {
             return
         }

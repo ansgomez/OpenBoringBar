@@ -405,10 +405,11 @@ shown, so that window can be found again.
 5. Folded pills: with the groups shown, `DisplayBarPillRow` keeps the full
    pill only for the focused window; the others are icon chips that overlap
    (`FoldedStackLayout.foldedFlags`, `runPositions`). Resting the pointer on
-   a chip unfolds the row; leaving the row folds it. Nothing folds in a row
-   without a focused window (for example the bar of the display that does
-   not have focus). The row owns its unfolded state and is re-created per
-   workspace.
+   a chip for `pillHoverIntentDelay` unfolds the row; leaving folds it only
+   after `pillFoldIntentDelay`, and re-entering cancels the pending fold.
+   Nothing folds in a row without a focused window (for example the bar of
+   the display that does not have focus). The row owns its unfolded state
+   and is re-created per workspace.
 6. Off-screen windows: `OffScreenWindowRule` hides pills for apps whose
    windows are all parked by AeroSpace; window cycling and the pill window
    menu deliberately ignore that rule.

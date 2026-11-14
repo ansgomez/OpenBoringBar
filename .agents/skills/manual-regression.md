@@ -41,6 +41,9 @@ Run these scenarios after successful build.
   leaves the pin strip.
 - Launch an app that is not pinned; verify its icon appears after the pins
   and leaves when the app quits.
+- With several pills in one workspace, move across the expanded row and briefly
+  leave and re-enter it. Verify it does not collapse during those transitions,
+  every deeper pill remains clickable, and a longer exit folds it again.
 
 ## 7) Workspace Groups (with AeroSpace)
 

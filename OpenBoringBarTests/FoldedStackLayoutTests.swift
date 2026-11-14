@@ -76,4 +76,9 @@ final class FoldedStackLayoutTests: XCTestCase {
         XCTAssertEqual(FoldedStackLayout.runPositions(isFolded: [false, false]), [nil, nil])
         XCTAssertEqual(FoldedStackLayout.runPositions(isFolded: []), [])
     }
+
+    func testCrowdedPillHoverHasEntryIntentAndExitGrace() {
+        XCTAssertGreaterThan(FoldedStackLayout.pillHoverIntentDelay, FoldedStackLayout.hoverIntentDelay)
+        XCTAssertGreaterThan(FoldedStackLayout.pillFoldIntentDelay, FoldedStackLayout.pillHoverIntentDelay)
+    }
 }
