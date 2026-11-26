@@ -1010,17 +1010,22 @@ final class BarManager: ObservableObject {
 
     // MARK: Start menu
 
+    /// Always listed under "Frequently Used" unless the user removes it.
+    static let systemSettingsBundleIdentifier = "com.apple.systempreferences"
+
     /// Apps for the Start menu's "Frequently Used" list on one bar: the most
-    /// used installed apps plus every app pinned on that bar, without the
-    /// ones the user removed from the list.
+    /// used installed apps plus every app pinned on that bar and System
+    /// Settings, without the ones the user removed from the list.
     func frequentApplications(
         on displayID: CGDirectDisplayID,
         limit: Int = BarLayoutConstants.startMenuFrequentAppCount
     ) -> [LaunchableApplicationItem] {
         let pinned = displayStates.first { $0.id == displayID }?.pinnedApps ?? []
+        var alwaysIncluded = Set(pinned.compactMap(\.pin.bundleIdentifier))
+        alwaysIncluded.insert(Self.systemSettingsBundleIdentifier)
         return appUsageManager.frequentApplications(
             among: launchableApplications,
-            alwaysIncludedBundleIdentifiers: Set(pinned.compactMap(\.pin.bundleIdentifier)),
+            alwaysIncludedBundleIdentifiers: alwaysIncluded,
             limit: limit
         )
     }

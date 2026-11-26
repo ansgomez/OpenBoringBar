@@ -72,6 +72,16 @@ final class StartMenuBuilder {
         folderItem.submenu = folderMenuBuilder.menu(for: folder)
         menu.addItem(folderItem)
 
+        let downloadsURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        let downloads = PeekFolder(path: downloadsURL.path, sortOrder: .dateAdded, keepsFoldersOnTop: false)
+        let downloadsItem = NSMenuItem(title: "Downloads", action: nil, keyEquivalent: "")
+        downloadsItem.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+        downloadsItem.toolTip = downloads.path
+        // Read when it opens: Downloads can hold many files.
+        downloadsItem.submenu = folderMenuBuilder.lazyMenu(for: downloads, footerItems: [])
+        menu.addItem(downloadsItem)
+
         if !folders.isEmpty {
             menu.addItem(.separator())
             menu.addItem(.sectionHeader(title: "Folders"))

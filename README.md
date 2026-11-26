@@ -116,7 +116,7 @@ The Apple-logo button at the far left of the bar opens a menu:
   repeated under Frequently Used. They can also be removed in the menu:
   right-click one and choose **Remove from Favorites**.
 - **Frequently Used**: the 10 apps you use most, plus every app pinned on
-  that bar, most used first. The bar counts each time an app comes to the
+  that bar and System Settings, most used first. The bar counts each time an app comes to the
   front; a use counts half as much after 30 days, so the list follows your
   habits. On first launch the list starts from what Spotlight recorded for
   apps used in the last 30 days. Right-click (or Control-click) an app in
@@ -125,6 +125,7 @@ The Apple-logo button at the far left of the bar opens a menu:
 - **All Applications**: every installed app by name (type to jump to a name).
 - **Applications Folder**: browse `/Applications`, subfolders as submenus,
   with **Open “Applications” in Finder** at the top.
+- **Downloads**: browse `~/Downloads`, newest first.
 - **Folders**: folders you moved here from the bar (right-click a folder
   widget, **Move to Start Menu**), each as a submenu of its contents. The last
   items of a submenu move the folder back to the bar or remove it.
