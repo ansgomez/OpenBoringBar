@@ -300,7 +300,8 @@ final class DisplayPanelController {
                 AdaptiveBarLayout.Workspace(
                     name: $0.name,
                     isVisible: $0.isVisible,
-                    windowCount: $0.windows.count
+                    windowCount: $0.windows.count,
+                    isTilingEnabled: $0.isTilingEnabled
                 )
             },
             minimizedWindowCount: minimizedWindows.count,

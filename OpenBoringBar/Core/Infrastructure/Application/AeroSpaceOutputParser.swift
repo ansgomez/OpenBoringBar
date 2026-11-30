@@ -49,11 +49,12 @@ enum AeroSpaceOutputParser {
         }
     }
 
-    /// AeroSpace's error for a format variable it does not know: the only
-    /// failure that means "too old for `%{workspace-tiling}`" (not running,
-    /// timeouts and the like say otherwise).
+    /// An AeroSpace too old for `%{workspace-tiling}` rejects the format
+    /// naming that variable ("Can't parse 'workspace-tiling'", printed by the
+    /// CLI before it contacts the server). Not running, timeouts and the like
+    /// never name it, so they cannot switch the bar to the old format.
     static func isUnknownVariableError(_ stderr: String) -> Bool {
-        stderr.contains("Unknown interpolation variable")
+        stderr.contains("'workspace-tiling'")
     }
 
     static func focusedWindowID(from output: String) -> CGWindowID? {

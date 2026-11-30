@@ -112,6 +112,17 @@ final class AdaptiveBarLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(result.pinStripMaxWidth, 120)
     }
 
+    func testTilingMarkWidensItsWorkspaceGroup() {
+        var plain = Self.content()
+        var marked = plain
+        marked.workspaces[1].isTilingEnabled = true
+        plain.workspaces[1].isTilingEnabled = false
+        let extra = AdaptiveBarLayout.requiredWidth(for: .normal, content: marked)
+            - AdaptiveBarLayout.requiredWidth(for: .normal, content: plain)
+        XCTAssertEqual(extra, AdaptiveBarLayout.workspaceTilingMarkWidth, accuracy: 0.5)
+        XCTAssertNotEqual(plain, marked, "a toggle changes the content, so the bar measures again")
+    }
+
     private static func content(pillCount: Int = 3, pinCount: Int = 4) -> AdaptiveBarLayout.Content {
         AdaptiveBarLayout.Content(
             pinnedRunningStates: Array(repeating: false, count: pinCount),

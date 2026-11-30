@@ -12,7 +12,12 @@ enum AdaptiveBarLayout {
         var name: String
         var isVisible = false
         var windowCount = 0
+        var isTilingEnabled: Bool? = nil
     }
+
+    /// Extra width of a collapsed workspace group drawn with the tiling mark:
+    /// the glyph, the row spacing (3) and the glyph's -1 trailing padding.
+    static let workspaceTilingMarkWidth = BarLayoutConstants.workspaceTilingGlyphWidth + 3 - 1
 
     enum FolderContent: Equatable {
         case hidden
@@ -211,14 +216,18 @@ enum AdaptiveBarLayout {
         content: Content
     ) -> CGFloat {
         let nameWidth = max(12, textWidth(workspace.name, font: workspaceFont)) + 2
-        if content.pillsFollowWorkspace && workspace.isVisible {
-            return 7 + nameWidth + 5 + pillRowWidth(for: density, pills: content.pills) + 4
+        let isExpanded = content.pillsFollowWorkspace && workspace.isVisible
+        let markWidth: CGFloat = workspace.isTilingEnabled == true
+            ? BarLayoutConstants.workspaceTilingGlyphWidth + (isExpanded ? 5 : 3) - 1
+            : 0
+        if isExpanded {
+            return 7 + markWidth + nameWidth + 5 + pillRowWidth(for: density, pills: content.pills) + 4
         }
 
         let count = max(0, workspace.windowCount)
         let iconsWidth = CGFloat(count) * BarLayoutConstants.workspaceIconSize
             + CGFloat(max(0, count - 1)) * 3
-        return 7 + nameWidth + (count > 0 ? 3 : 0) + iconsWidth + 7
+        return 7 + markWidth + nameWidth + (count > 0 ? 3 : 0) + iconsWidth + 7
     }
 
     private static func pillRowWidth(for density: BarDensity, pills: [Pill]) -> CGFloat {

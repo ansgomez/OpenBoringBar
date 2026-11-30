@@ -58,8 +58,10 @@ final class AeroSpaceOutputParserTests: XCTestCase {
     }
 
     func testOnlyUnknownVariableErrorMeansOldAeroSpace() {
+        // Real stderr of AeroSpace 0.21.3: the CLI rejects the name while parsing
         XCTAssertTrue(AeroSpaceOutputParser.isUnknownVariableError(
-            "Unknown interpolation variable 'workspace-tiling'. Possible values:\n  workspace"
+            "ERROR: Failed to parse <output-format>. Can't parse 'workspace-tiling'.\n"
+                + "       Possible values: (window-id|window-is-fullscreen|workspace|workspace-is-focused)"
         ))
         XCTAssertFalse(AeroSpaceOutputParser.isUnknownVariableError(""))
         XCTAssertFalse(AeroSpaceOutputParser.isUnknownVariableError("Can't connect to AeroSpace server. Is AeroSpace.app running?"))

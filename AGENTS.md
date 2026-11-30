@@ -438,8 +438,11 @@ shown, so that window can be found again.
    `AeroSpaceWorkspace.isTilingEnabled` / `WorkspaceGroup.isTilingEnabled`
    are `nil` when AeroSpace is older. `AeroSpaceClient` captures stderr and
    switches to `AeroSpaceOutputParser.legacyWorkspaceListFormat` for 30 s
-   only on "Unknown interpolation variable" (`isUnknownVariableError`), so a
-   slow start never locks the bar into the old format. `WorkspaceRowView`
+   only when stderr names `'workspace-tiling'` (an old CLI rejects the
+   format while parsing: "Can't parse 'workspace-tiling'";
+   `isUnknownVariableError`), so a slow start never locks the bar into the
+   old format. `AdaptiveBarLayout.Workspace.isTilingEnabled` adds the mark's
+   width (`BarLayoutConstants.workspaceTilingGlyphWidth`) when measuring. `WorkspaceRowView`
    marks tiling groups (teal `square.grid.2x2` glyph + underline). Drops run
    `layout tiling` after the move only when the mode is unknown
    (`AeroSpaceState.shouldTileAfterMove`), so user-floated windows stay

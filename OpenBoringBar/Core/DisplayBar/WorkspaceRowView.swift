@@ -142,6 +142,7 @@ private struct WorkspaceGroupView<Pills: View>: View {
                 Image(systemName: "square.grid.2x2")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(workspaceTilingColor)
+                    .frame(width: BarLayoutConstants.workspaceTilingGlyphWidth)
                     .padding(.trailing, -1)
             }
             Text(group.name)

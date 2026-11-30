@@ -8,6 +8,8 @@ enum BarLayoutConstants {
     static let workspaceExpandedGroupHeight: CGFloat = 38
     static let workspaceGroupSpacing: CGFloat = 6
     static let workspaceIconSize: CGFloat = 18
+    /// Width of the grid glyph that marks a tiling workspace.
+    static let workspaceTilingGlyphWidth: CGFloat = 9
     static let panelCollapseAnimationDuration: TimeInterval = 0.2
     static let autoCollapsePointerPollInterval: TimeInterval = 0.08
     static let autoCollapseBottomRevealHotZoneHeight: CGFloat = 10
