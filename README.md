@@ -13,6 +13,8 @@ and is tuned for a keyboard-driven setup with the
 [AeroSpace](https://github.com/nikitabobko/AeroSpace) tiling window manager.
 Compared with the original project:
 
+- **Tiling mode per workspace.** With a matching AeroSpace build
+  (`workspace-tiling`), tiling workspaces carry a teal grid mark and line.
 - **AeroSpace workspaces on the bar.** One group per workspace, in
   number-row order, with click to switch, drag to move a window, and empty
   workspaces shown as drop targets. Pills follow the workspace on screen and
@@ -172,8 +174,10 @@ Which workspaces exist when empty is up to AeroSpace: list them under
 - **Click a workspace group** anywhere except on an icon (the name, the gaps,
   or just above or below the group) to go to it.
 - **Click an icon** to focus that window.
-- **Drag an icon** onto another group to move the window there, return it
-  to tiling, and switch focus to it. With Show Empty Workspaces off, drop it
+- **Drag an icon** onto another group to move the window there and switch
+  focus to it. AeroSpace places it by the target's tiling mode (see
+  **Tiling on or off** below); with an AeroSpace that cannot report the mode,
+  the bar returns the window to tiling as before. With Show Empty Workspaces off, drop it
   on the dashed **+** to move it to the first empty workspace (1–9 first; `0`
   is never used). Moves
   are manual, so they may exceed any window limit you enforce in AeroSpace.
@@ -203,6 +207,17 @@ Which workspaces exist when empty is up to AeroSpace: list them under
   pill on the group to minimize that window. The group is hidden when
   nothing is minimized. (With Show Workspaces off, a minimized window keeps a
   dimmed pill on the workspace it was minimized from.)
+
+- **Tiling on or off**: with an AeroSpace build that has the
+  `workspace-tiling` command, a workspace that tiles shows a small teal grid
+  before its name and a teal line under its group. Workspaces with tiling off
+  look as before; their windows float and open maximized above the bar.
+  Toggle the focused workspace with a key in `~/.aerospace.toml`, for example
+  `cmd-shift-1 = 'workspace-tiling toggle'`, and choose the workspaces that
+  tile at startup with `tiling-workspaces = ['1']`. Hover a group to see its
+  mode. With an older AeroSpace, no group shows the mark; the bar asks again
+  every 30 seconds, so installing a newer AeroSpace needs no restart.
+  A toggle by key can take up to 2 seconds to show.
 
 If AeroSpace stops answering, the groups stay for 3 seconds, then go
 away and the pills remain on their own.

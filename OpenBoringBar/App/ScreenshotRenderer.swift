@@ -185,6 +185,8 @@ private struct Scene {
     var showsPillsUnfolded = false
 
     private static let workspaceNames = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+    /// Workspaces drawn with tiling on; the others float (`workspace-tiling`).
+    private static let tilingWorkspaces: Set<String> = ["1", "3"]
     private static let pinned: [DemoApp] = [
         .finder, .safari, .maps, .mail, .photos, .calendar, .books, .notes, .weather, .music, .clock, .terminal
     ]
@@ -300,7 +302,8 @@ private struct Scene {
                         layout: window.isFloating ? "floating" : "h_tiles",
                         title: window.title
                     )
-                }
+                },
+                isTilingEnabled: Self.tilingWorkspaces.contains(name)
             )
         }
     }

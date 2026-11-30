@@ -433,6 +433,17 @@ shown, so that window can be found again.
 8. Off-screen windows: `OffScreenWindowRule` hides pills for apps whose
    windows are all parked by AeroSpace; window cycling and the pill window
    menu deliberately ignore that rule.
+9. Tiling mode: the workspace list asks for `%{workspace-tiling}` (an
+   AeroSpace build with the `workspace-tiling` command).
+   `AeroSpaceWorkspace.isTilingEnabled` / `WorkspaceGroup.isTilingEnabled`
+   are `nil` when AeroSpace is older. `AeroSpaceClient` captures stderr and
+   switches to `AeroSpaceOutputParser.legacyWorkspaceListFormat` for 30 s
+   only on "Unknown interpolation variable" (`isUnknownVariableError`), so a
+   slow start never locks the bar into the old format. `WorkspaceRowView`
+   marks tiling groups (teal `square.grid.2x2` glyph + underline). Drops run
+   `layout tiling` after the move only when the mode is unknown
+   (`AeroSpaceState.shouldTileAfterMove`), so user-floated windows stay
+   floating.
 
 ## Layer Responsibilities
 

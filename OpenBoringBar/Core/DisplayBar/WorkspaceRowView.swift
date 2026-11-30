@@ -112,6 +112,12 @@ private struct WorkspaceMinimizedGroupView: View {
     }
 }
 
+/// Marks a workspace whose windows AeroSpace tiles (`workspace-tiling`):
+/// a grid glyph before the name and a line under the group. Unknown (old
+/// AeroSpace) and tiling off draw nothing. Teal, so it does not read as
+/// focus (accent) in either appearance.
+private let workspaceTilingColor = Color(nsColor: .systemTeal)
+
 /// Drag payload: the window ID as text.
 enum WorkspaceDragPayload {
     static func windowID(from items: [String]) -> CGWindowID? {
@@ -132,6 +138,12 @@ private struct WorkspaceGroupView<Pills: View>: View {
 
     var body: some View {
         HStack(spacing: isExpanded ? 5 : 3) {
+            if isTiling {
+                Image(systemName: "square.grid.2x2")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(workspaceTilingColor)
+                    .padding(.trailing, -1)
+            }
             Text(group.name)
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                 .foregroundStyle(nameColor)
@@ -161,13 +173,21 @@ private struct WorkspaceGroupView<Pills: View>: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .stroke(Color.accentColor, lineWidth: isDropTargeted ? 1.5 : 0)
         )
+        .overlay(alignment: .bottom) {
+            if isTiling {
+                Capsule()
+                    .fill(workspaceTilingColor)
+                    .frame(height: 2)
+                    .padding(.horizontal, 6)
+            }
+        }
         // The whole group is the click and drop target, over the full row
         // height: the name, the gaps and the padding all switch workspace.
         // Icons keep their own tap (focus that window), which wins over this.
         .frame(maxHeight: .infinity)
         .contentShape(Rectangle())
         .onTapGesture { onSwitchWorkspace(group.name) }
-        .help("Go to workspace \(group.name)")
+        .help(helpText)
         .dropDestination(for: String.self) { items, _ in
             guard let windowID = WorkspaceDragPayload.windowID(from: items),
                   !group.windows.contains(where: { $0.id == windowID }) else {
@@ -176,6 +196,16 @@ private struct WorkspaceGroupView<Pills: View>: View {
             onMoveWindow(windowID, group.name)
             return true
         } isTargeted: { isDropTargeted = $0 }
+    }
+
+    private var isTiling: Bool { group.isTilingEnabled == true }
+
+    private var helpText: String {
+        switch group.isTilingEnabled {
+        case true?: return "Go to workspace \(group.name) (tiling on)"
+        case false?: return "Go to workspace \(group.name) (tiling off: windows float)"
+        case nil: return "Go to workspace \(group.name)"
+        }
     }
 
     /// Accent for the focused workspace; empty workspaces are the dimmest.
