@@ -37,6 +37,34 @@ final class AeroSpaceOutputParserTests: XCTestCase {
         ])
     }
 
+    func testParsesWorkspaceTilingMode() {
+        let output = "1|1|true|true|true\n2|1|false|false|false\n"
+        let workspaces = AeroSpaceOutputParser.workspaces(from: output)
+        XCTAssertEqual(workspaces.map(\.isTilingEnabled), [true, false])
+        XCTAssertEqual(workspaces[0].name, "1")
+    }
+
+    func testLegacyWorkspaceLinesHaveUnknownTilingMode() {
+        let workspaces = AeroSpaceOutputParser.workspaces(from: "1|1|true|true\n")
+        XCTAssertEqual(workspaces.count, 1)
+        XCTAssertNil(workspaces[0].isTilingEnabled)
+    }
+
+    func testFormatsDifferOnlyByTilingVariable() {
+        XCTAssertEqual(
+            AeroSpaceOutputParser.workspaceListFormat,
+            AeroSpaceOutputParser.legacyWorkspaceListFormat + "|%{workspace-tiling}"
+        )
+    }
+
+    func testOnlyUnknownVariableErrorMeansOldAeroSpace() {
+        XCTAssertTrue(AeroSpaceOutputParser.isUnknownVariableError(
+            "Unknown interpolation variable 'workspace-tiling'. Possible values:\n  workspace"
+        ))
+        XCTAssertFalse(AeroSpaceOutputParser.isUnknownVariableError(""))
+        XCTAssertFalse(AeroSpaceOutputParser.isUnknownVariableError("Can't connect to AeroSpace server. Is AeroSpace.app running?"))
+    }
+
     func testFocusedWindowID() {
         XCTAssertEqual(AeroSpaceOutputParser.focusedWindowID(from: "34749\n"), 34749)
         XCTAssertNil(AeroSpaceOutputParser.focusedWindowID(from: ""))

@@ -28,7 +28,8 @@ enum WorkspaceGroupBuilder {
                 name: workspace.name,
                 isVisible: workspace.isVisible,
                 isFocused: workspace.isFocused,
-                windows: windows
+                windows: windows,
+                isTilingEnabled: workspace.isTilingEnabled
             )
         }
     }

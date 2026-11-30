@@ -185,8 +185,14 @@ final class AeroSpaceWorkspaceManager {
         perform { $0.moveWindow(windowID, toWorkspace: workspace) }
     }
 
+    /// Moves a window; with an AeroSpace that cannot report tiling modes, also
+    /// tiles it (`AeroSpaceState.shouldTileAfterMove`).
     func moveWindowAndTile(_ windowID: CGWindowID, toWorkspace workspace: String) {
-        perform { $0.moveWindowAndTile(windowID, toWorkspace: workspace) }
+        if state.shouldTileAfterMove(toWorkspace: workspace) {
+            perform { $0.moveWindowAndTile(windowID, toWorkspace: workspace) }
+        } else {
+            perform { $0.moveWindow(windowID, toWorkspace: workspace) }
+        }
     }
 
     func focusWindow(_ windowID: CGWindowID) {

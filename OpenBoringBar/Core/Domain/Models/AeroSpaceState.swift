@@ -17,4 +17,12 @@ struct AeroSpaceState: Equatable {
     var focusedWorkspace: String? {
         workspaces.first(where: \.isFocused)?.name
     }
+
+    /// After a drop, the bar runs `layout tiling` only when AeroSpace does not
+    /// report the target's tiling mode (an AeroSpace without
+    /// `workspace-tiling`). A newer AeroSpace applies the mode itself and keeps
+    /// windows the user floated floating.
+    func shouldTileAfterMove(toWorkspace workspace: String) -> Bool {
+        workspaces.first(where: { $0.name == workspace })?.isTilingEnabled == nil
+    }
 }

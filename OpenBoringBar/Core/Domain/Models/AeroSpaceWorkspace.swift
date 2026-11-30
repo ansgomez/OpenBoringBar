@@ -7,4 +7,6 @@ struct AeroSpaceWorkspace: Hashable {
     let isVisible: Bool
     /// The workspace with keyboard focus.
     let isFocused: Bool
+    /// Tiles its windows (`workspace-tiling`); nil when AeroSpace is too old to say.
+    var isTilingEnabled: Bool? = nil
 }

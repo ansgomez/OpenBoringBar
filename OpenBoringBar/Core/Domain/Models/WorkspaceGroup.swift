@@ -4,6 +4,8 @@ struct WorkspaceGroup: Identifiable, Hashable {
     let isVisible: Bool
     let isFocused: Bool
     let windows: [AeroSpaceWindow]
+    /// See `AeroSpaceWorkspace.isTilingEnabled`.
+    var isTilingEnabled: Bool? = nil
 
     var id: String { name }
 }

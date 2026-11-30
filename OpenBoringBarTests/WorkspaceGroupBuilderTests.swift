@@ -152,4 +152,32 @@ final class WorkspaceGroupBuilderTests: XCTestCase {
     func testMinimizedWindowStillListedByAeroSpaceIsSkipped() {
         XCTAssertEqual(minimizedIDs(on: "A", [minimized(1)], lastKnown: [1: "A"], listed: [1]), [])
     }
+
+    func testGroupsCarryTilingMode() {
+        let state = AeroSpaceState(
+            workspaces: [
+                AeroSpaceWorkspace(name: "1", screenNumber: 1, isVisible: true, isFocused: true, isTilingEnabled: true),
+                AeroSpaceWorkspace(name: "2", screenNumber: 1, isVisible: false, isFocused: false, isTilingEnabled: false),
+                workspace("3")
+            ],
+            windows: []
+        )
+        let groups = WorkspaceGroupBuilder.groups(from: state, screenNumber: 1, includesEmpty: true)
+        XCTAssertEqual(groups.map(\.isTilingEnabled), [true, false, nil])
+    }
+
+    func testTilesAfterMoveOnlyWhenTargetModeIsUnknown() {
+        let state = AeroSpaceState(
+            workspaces: [
+                AeroSpaceWorkspace(name: "1", screenNumber: 1, isVisible: true, isFocused: true, isTilingEnabled: true),
+                AeroSpaceWorkspace(name: "2", screenNumber: 1, isVisible: false, isFocused: false, isTilingEnabled: false),
+                workspace("3")
+            ],
+            windows: []
+        )
+        XCTAssertFalse(state.shouldTileAfterMove(toWorkspace: "1"), "AeroSpace tiles it; a user-floated window stays floating")
+        XCTAssertFalse(state.shouldTileAfterMove(toWorkspace: "2"))
+        XCTAssertTrue(state.shouldTileAfterMove(toWorkspace: "3"), "old AeroSpace: keep today's tile-after-drop")
+        XCTAssertTrue(state.shouldTileAfterMove(toWorkspace: "new"))
+    }
 }

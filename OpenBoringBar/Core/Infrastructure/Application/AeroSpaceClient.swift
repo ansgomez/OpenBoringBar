@@ -22,8 +22,13 @@ final class AeroSpaceClient: AeroSpaceControlling {
         "/usr/local/bin/aerospace"
     ]
     private static let timeout: TimeInterval = 0.5
+    /// How long to use the old workspace format after AeroSpace rejected
+    /// `%{workspace-tiling}`, before trying the new one again.
+    private static let legacyFormatBackoff: TimeInterval = 30
 
     private let executableURL: URL?
+    private let legacyFormatLock = NSLock()
+    private var legacyFormatUntil: Date?
 
     init(fileManager: FileManager = .default) {
         executableURL = Self.candidatePaths
@@ -34,9 +39,7 @@ final class AeroSpaceClient: AeroSpaceControlling {
     var isAvailable: Bool { executableURL != nil }
 
     func fetchState() -> AeroSpaceState {
-        guard let workspaceOutput = run([
-            "list-workspaces", "--all", "--format", AeroSpaceOutputParser.workspaceListFormat
-        ]),
+        guard let workspaceOutput = fetchWorkspaceList(),
         let windowOutput = run([
             "list-windows", "--all", "--format", AeroSpaceOutputParser.windowListFormat
         ]) else {
@@ -53,6 +56,34 @@ final class AeroSpaceClient: AeroSpaceControlling {
             windows: AeroSpaceOutputParser.windows(from: windowOutput),
             focusedWindowID: focusedOutput.flatMap(AeroSpaceOutputParser.focusedWindowID(from:))
         )
+    }
+
+    /// Asks for `%{workspace-tiling}`; an AeroSpace without it rejects the
+    /// format, and then the old format is used for `legacyFormatBackoff`.
+    private func fetchWorkspaceList() -> String? {
+        let now = Date()
+        let format = legacyFormatLock.withLock {
+            Self.workspaceFormat(legacyUntil: legacyFormatUntil, now: now)
+        }
+        let result = runCapturingErrors(["list-workspaces", "--all", "--format", format])
+        if result.stdout == nil,
+           format == AeroSpaceOutputParser.workspaceListFormat,
+           AeroSpaceOutputParser.isUnknownVariableError(result.stderr) {
+            legacyFormatLock.withLock {
+                legacyFormatUntil = now.addingTimeInterval(Self.legacyFormatBackoff)
+            }
+            return run([
+                "list-workspaces", "--all", "--format", AeroSpaceOutputParser.legacyWorkspaceListFormat
+            ])
+        }
+        return result.stdout
+    }
+
+    static func workspaceFormat(legacyUntil: Date?, now: Date) -> String {
+        if let legacyUntil, now < legacyUntil {
+            return AeroSpaceOutputParser.legacyWorkspaceListFormat
+        }
+        return AeroSpaceOutputParser.workspaceListFormat
     }
 
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String) {
@@ -83,8 +114,13 @@ final class AeroSpaceClient: AeroSpaceControlling {
     }
 
     private func run(_ arguments: [String]) -> String? {
+        runCapturingErrors(arguments).stdout
+    }
+
+    /// `stdout` is nil when the command failed; `stderr` says why.
+    private func runCapturingErrors(_ arguments: [String]) -> (stdout: String?, stderr: String) {
         guard let executableURL else {
-            return nil
+            return (nil, "")
         }
 
         let process = Process()
@@ -92,12 +128,13 @@ final class AeroSpaceClient: AeroSpaceControlling {
         process.arguments = arguments
         let output = Pipe()
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
 
         do {
             try process.run()
         } catch {
-            return nil
+            return (nil, "")
         }
 
         let deadline = Date().addingTimeInterval(Self.timeout)
@@ -106,13 +143,14 @@ final class AeroSpaceClient: AeroSpaceControlling {
         }
         if process.isRunning {
             process.terminate()
-            return nil
+            return (nil, "")
         }
 
+        let errorText = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         guard process.terminationStatus == 0 else {
-            return nil
+            return (nil, errorText)
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)
+        return (String(data: data, encoding: .utf8), errorText)
     }
 }

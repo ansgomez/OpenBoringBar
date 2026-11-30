@@ -6,8 +6,10 @@ enum AeroSpaceOutputParser {
     static let windowListFormat =
         "%{window-id}|%{workspace}|%{app-pid}|%{app-bundle-id}|%{app-name}|%{window-layout}|%{window-title}"
     static let focusedWindowFormat = "%{window-id}"
-    static let workspaceListFormat =
+    /// For an AeroSpace without `%{workspace-tiling}`.
+    static let legacyWorkspaceListFormat =
         "%{workspace}|%{monitor-appkit-nsscreen-screens-id}|%{workspace-is-visible}|%{workspace-is-focused}"
+    static let workspaceListFormat = legacyWorkspaceListFormat + "|%{workspace-tiling}"
 
     static func windows(from output: String) -> [AeroSpaceWindow] {
         lines(of: output).compactMap { line in
@@ -34,16 +36,24 @@ enum AeroSpaceOutputParser {
         lines(of: output).compactMap { line in
             let parts = line.split(separator: "|", omittingEmptySubsequences: false)
                 .map { $0.trimmingCharacters(in: .whitespaces) }
-            guard parts.count == 4, !parts[0].isEmpty else {
+            guard parts.count == 4 || parts.count == 5, !parts[0].isEmpty else {
                 return nil
             }
             return AeroSpaceWorkspace(
                 name: parts[0],
                 screenNumber: Int(parts[1]),
                 isVisible: parts[2] == "true",
-                isFocused: parts[3] == "true"
+                isFocused: parts[3] == "true",
+                isTilingEnabled: parts.count == 5 ? parts[4] == "true" : nil
             )
         }
+    }
+
+    /// AeroSpace's error for a format variable it does not know: the only
+    /// failure that means "too old for `%{workspace-tiling}`" (not running,
+    /// timeouts and the like say otherwise).
+    static func isUnknownVariableError(_ stderr: String) -> Bool {
+        stderr.contains("Unknown interpolation variable")
     }
 
     static func focusedWindowID(from output: String) -> CGWindowID? {
