@@ -447,6 +447,15 @@ shown, so that window can be found again.
    `layout tiling` after the move only when the mode is unknown
    (`AeroSpaceState.shouldTileAfterMove`), so user-floated windows stay
    floating.
+10. Testing against a self-built AeroSpace: never quit or replace the
+   running AeroSpace directly. Its hidden workspaces stay parked off-screen,
+   and a new build without the Accessibility grant (tied to the code
+   signature; macOS can't grant it from the command line) can't bring them
+   back, so the user loses window control and the bar shows no workspaces.
+   Use AeroSpace's `install-local.sh`: it runs `aerospace enable off`
+   first, signs with a stable "Apple Development" identity (one grant
+   survives rebuilds), and keeps a backup for `--restore`. Ask the user
+   first and swap between tasks.
 
 ## Layer Responsibilities
 
