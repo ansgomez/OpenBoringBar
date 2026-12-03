@@ -24,8 +24,9 @@ enum FoldedStackLayout {
     static let hoverIntentDelay: TimeInterval = 0.13
     /// Crowded pill rows need a more deliberate pause before they expand.
     static let pillHoverIntentDelay: TimeInterval = 0.35
-    /// A brief exit while crossing pills must not collapse the row.
-    static let pillFoldIntentDelay: TimeInterval = 0.45
+    /// An expanded pill row or pin stack stays open this long after the pointer
+    /// leaves it, so the pointer can overshoot (even out of the bar) and come back.
+    static let pillFoldIntentDelay: TimeInterval = 2.5
 
     // MARK: Pins
 

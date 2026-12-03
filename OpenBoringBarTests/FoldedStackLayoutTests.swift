@@ -109,6 +109,8 @@ final class FoldedStackLayoutTests: XCTestCase {
     func testCrowdedPillHoverHasEntryIntentAndExitGrace() {
         XCTAssertGreaterThan(FoldedStackLayout.pillHoverIntentDelay, FoldedStackLayout.hoverIntentDelay)
         XCTAssertGreaterThan(FoldedStackLayout.pillFoldIntentDelay, FoldedStackLayout.pillHoverIntentDelay)
+        // Leaving the row for a moment must leave time to turn back.
+        XCTAssertGreaterThanOrEqual(FoldedStackLayout.pillFoldIntentDelay, 2)
     }
 
     func testStackedPillsCanFoldWithoutAFocusedWindow() {

@@ -611,6 +611,7 @@ private struct DisplayBarPinnedStrip: View {
 
     @State private var expandedGroups: Set<StackGroup> = []
     @State private var unfoldTask: Task<Void, Never>?
+    @State private var foldTask: Task<Void, Never>?
 
     private func isExpanded(_ group: StackGroup) -> Bool {
         isAlwaysUnfolded || expandedGroups.contains(group)
@@ -695,10 +696,13 @@ private struct DisplayBarPinnedStrip: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(width: min(contentWidth, maxWidth))
-        // Keep expanded groups open while the pointer travels within the strip.
+        // Keep expanded groups open while the pointer travels within the strip,
+        // and for a grace period after it leaves, so it can come back.
         .onHover { isHovering in
-            if !isHovering {
-                fold()
+            if isHovering {
+                cancelScheduledFold()
+            } else {
+                scheduleFold()
             }
         }
         .onChange(of: stackedPins.isEmpty) { _, isEmpty in
@@ -713,6 +717,7 @@ private struct DisplayBarPinnedStrip: View {
         }
         .onDisappear {
             unfoldTask?.cancel()
+            cancelScheduledFold()
         }
     }
 
@@ -801,8 +806,29 @@ private struct DisplayBarPinnedStrip: View {
         }
     }
 
+    private func scheduleFold() {
+        unfoldTask?.cancel()
+        guard !expandedGroups.isEmpty, foldTask == nil else {
+            return
+        }
+        foldTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(FoldedStackLayout.pillFoldIntentDelay * 1_000_000_000))
+            guard !Task.isCancelled else {
+                return
+            }
+            foldTask = nil
+            fold()
+        }
+    }
+
+    private func cancelScheduledFold() {
+        foldTask?.cancel()
+        foldTask = nil
+    }
+
     private func fold() {
         unfoldTask?.cancel()
+        cancelScheduledFold()
         guard !expandedGroups.isEmpty else {
             return
         }
