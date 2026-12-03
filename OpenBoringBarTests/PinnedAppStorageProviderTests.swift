@@ -1,12 +1,14 @@
 import XCTest
 
 final class PinnedAppStorageProviderTests: XCTestCase {
-    private var suiteName: String!
+    /// One fixed name, cleared before and after each test: a fresh random name per
+    /// run left an empty plist in ~/Library/Preferences every time.
+    private let suiteName = "OpenBoringBarTests.PinnedAppStorage"
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "OpenBoringBarTests.\(UUID().uuidString)"
+        UserDefaults().removePersistentDomain(forName: suiteName)
         defaults = UserDefaults(suiteName: suiteName)
     }
 
