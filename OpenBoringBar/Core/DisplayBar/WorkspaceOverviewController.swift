@@ -11,6 +11,8 @@ final class WorkspaceOverviewController {
     /// Each display's decoded desktop picture and its file URL; decoding a 5K
     /// HEIC on every swipe would delay opening. Only the current one is kept.
     private var wallpapers: [CGDirectDisplayID: (url: URL, image: NSImage?)] = [:]
+    /// Bumped on every close, so data that arrives after it is dropped.
+    private var generation = 0
 
     init(barManager: BarManager) {
         self.barManager = barManager
@@ -39,16 +41,28 @@ final class WorkspaceOverviewController {
         }
     }
 
-    private func wallpaper(for screen: NSScreen) -> NSImage? {
+    /// Fills `model.wallpaper` from the cache, or decodes the picture off the
+    /// main thread (a 5K HEIC takes a moment) and caches it per display.
+    private func loadWallpaper(for screen: NSScreen, into model: WorkspaceOverviewScreenModel) {
         guard let url = NSWorkspace.shared.desktopImageURL(for: screen),
-              let displayID = screen.displayID else { return nil }
-        if let cached = wallpapers[displayID], cached.url == url { return cached.image }
-        let image = NSImage(contentsOf: url)
-        wallpapers[displayID] = (url, image)
-        return image
+              let displayID = screen.displayID else { return }
+        if let cached = wallpapers[displayID], cached.url == url {
+            model.wallpaper = cached.image
+            return
+        }
+        captureQueue.async {
+            nonisolated(unsafe) let image = NSImage(contentsOf: url)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.wallpapers[displayID] = (url, image)
+                    model.wallpaper = image
+                }
+            }
+        }
     }
 
     func close() {
+        generation += 1
         let closing = panels
         panels = []
         for panel in closing {
@@ -59,21 +73,22 @@ final class WorkspaceOverviewController {
 
     private func open() {
         let images = WorkspaceOverviewImages()
-        var windowIDs: [CGWindowID] = []
         let mouse = NSEvent.mouseLocation
         let screens = NSScreen.screens
-        let tilesByScreen = barManager.overviewTiles(screenCount: screens.count)
         let keyIndex = screens.firstIndex { NSMouseInRect(mouse, $0.frame, false) } ?? 0
+        var models: [WorkspaceOverviewScreenModel] = []
 
+        // Panels first, empty, so Esc and a second swipe work even while
+        // AeroSpace or an app is slow to answer.
         for (index, screen) in screens.enumerated() {
-            let tiles = tilesByScreen[index]
-            windowIDs += tiles.flatMap(\.windows).filter { !$0.isMinimized }.map(\.id)
+            let model = WorkspaceOverviewScreenModel()
+            models.append(model)
+            loadWallpaper(for: screen, into: model)
 
             let panel = WorkspaceOverviewPanel(screen: screen)
             panel.onEscape = { [weak self] in self?.close() }
             let view = WorkspaceOverviewView(
-                tiles: tiles,
-                wallpaper: wallpaper(for: screen),
+                model: model,
                 images: images,
                 onSelectWindow: { [weak self] window, workspace in
                     self?.close()
@@ -95,8 +110,24 @@ final class WorkspaceOverviewController {
             }
         }
 
-        // Screenshots after the panels are up, so opening feels instant.
-        // BarManager.overviewImage only reads its immutable preview provider.
+        let openedGeneration = generation
+        barManager.loadOverviewTiles(screenCount: screens.count) { [weak self] tilesByScreen in
+            guard let self, self.generation == openedGeneration, self.isOpen else {
+                return
+            }
+            for (model, tiles) in zip(models, tilesByScreen) {
+                model.tiles = tiles
+            }
+            self.captureScreenshots(
+                of: tilesByScreen.flatMap { $0.flatMap(\.windows) }.filter { !$0.isMinimized }.map(\.id),
+                into: images
+            )
+        }
+    }
+
+    /// Screenshots after the tiles are up. BarManager.overviewImage only reads
+    /// its immutable preview provider.
+    private func captureScreenshots(of windowIDs: [CGWindowID], into images: WorkspaceOverviewImages) {
         nonisolated(unsafe) let barManager = barManager
         captureQueue.async {
             for windowID in windowIDs {

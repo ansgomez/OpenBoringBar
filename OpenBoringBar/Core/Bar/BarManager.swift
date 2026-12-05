@@ -9,6 +9,9 @@ final class BarManager: ObservableObject {
     private let eventBus: AppEventBus
     private let installedApplicationProvider: InstalledApplicationProviding
     private let windowPreviewProvider: WindowPreviewProviding
+    /// Overview reads (AeroSpace CLI, Accessibility); serial so two quick
+    /// swipes never read at the same time.
+    private let overviewQueue = DispatchQueue(label: "com.openboringbar.overview-load", qos: .userInitiated)
     private let workspaceManager: AeroSpaceWorkspaceManager
     /// Observed directly by the status widgets.
     let systemStatsMonitor: SystemStatsMonitor
@@ -760,12 +763,34 @@ final class BarManager: ObservableObject {
     }
 
     /// Workspace overview tiles for each of the first `screenCount` screens
-    /// (index 0 is screen 1), from one fresh AeroSpace and minimized-window read.
-    func overviewTiles(screenCount: Int) -> [[OverviewTile]] {
-        let state = currentAeroSpaceState()
-        let minimized = MinimizedWindowProvider.minimizedWindows()
-        let lastKnownWorkspace = workspaceManager.lastKnownWorkspaceByWindowID
+    /// (index 0 is screen 1), from one fresh AeroSpace and minimized-window
+    /// read. The reads run off the main thread (a stuck AeroSpace or app must
+    /// not freeze the bar); `completion` runs on the main thread.
+    func loadOverviewTiles(screenCount: Int, completion: @escaping ([[OverviewTile]]) -> Void) {
         let screenBounds = NSScreen.screens.map { $0.displayID.map(CGDisplayBounds) ?? .null }
+        let workspaceManager = workspaceManager
+        overviewQueue.async {
+            let state = workspaceManager.readStateDetached()
+            let minimized = MinimizedWindowProvider.minimizedWindows()
+            DispatchQueue.main.async { [weak self] in
+                guard let self else {
+                    return
+                }
+                self.workspaceManager.rememberWorkspaces(of: state)
+                completion(self.overviewTiles(
+                    screenCount: screenCount, state: state, minimized: minimized, screenBounds: screenBounds
+                ))
+            }
+        }
+    }
+
+    private func overviewTiles(
+        screenCount: Int,
+        state: AeroSpaceState,
+        minimized: [MinimizedWindow],
+        screenBounds: [CGRect]
+    ) -> [[OverviewTile]] {
+        let lastKnownWorkspace = workspaceManager.lastKnownWorkspaceByWindowID
         let screenNumberOf: (MinimizedWindow) -> Int = { window in
             let center = CGPoint(x: window.frame.midX, y: window.frame.midY)
             return (screenBounds.firstIndex { $0.contains(center) } ?? 0) + 1

@@ -17,10 +17,9 @@ final class WorkspaceOverviewImages: ObservableObject {
 /// One screen of the workspace overview: a grid of workspace tiles, each a
 /// grid of window cards.
 struct WorkspaceOverviewView: View {
-    let tiles: [OverviewTile]
-    /// This screen's desktop picture; drawn blurred and opaque so other
-    /// windows don't show through. Nil falls back to a solid dark color.
-    let wallpaper: NSImage?
+    /// Tiles (nil while loading) and the desktop picture, drawn blurred and
+    /// opaque so other windows don't show through (solid dark until loaded).
+    @ObservedObject var model: WorkspaceOverviewScreenModel
     @ObservedObject var images: WorkspaceOverviewImages
     let onSelectWindow: (OverviewWindow, String) -> Void
     let onSelectWorkspace: (String) -> Void
@@ -31,7 +30,7 @@ struct WorkspaceOverviewView: View {
         GeometryReader { proxy in
             ZStack {
                 Color(white: 0.08)
-                if let wallpaper {
+                if let wallpaper = model.wallpaper {
                     Image(nsImage: wallpaper)
                         .resizable()
                         .scaledToFill()
@@ -51,34 +50,41 @@ struct WorkspaceOverviewView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onDismiss)
 
-            if tiles.isEmpty {
-                Text("AeroSpace isn't responding")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-            } else {
-                GeometryReader { proxy in
-                    let grid = WorkspaceOverviewBuilder.grid(count: tiles.count)
-                    let spacing: CGFloat = 24
-                    let width = (proxy.size.width - spacing * CGFloat(grid.columns - 1)) / CGFloat(grid.columns)
-                    let height = (proxy.size.height - spacing * CGFloat(grid.rows - 1)) / CGFloat(grid.rows)
-                    LazyVGrid(
-                        columns: Array(repeating: GridItem(.fixed(width), spacing: spacing), count: grid.columns),
-                        spacing: spacing
-                    ) {
-                        ForEach(tiles) { tile in
-                            WorkspaceOverviewTileView(
-                                tile: tile,
-                                images: images,
-                                onSelectWindow: onSelectWindow,
-                                onSelectWorkspace: onSelectWorkspace,
-                                onDismiss: onDismiss
-                            )
-                            .frame(width: width, height: height)
-                        }
+            if let tiles = model.tiles {
+                tileGrid(tiles)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tileGrid(_ tiles: [OverviewTile]) -> some View {
+        if tiles.isEmpty {
+            Text("AeroSpace isn't responding")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.85))
+        } else {
+            GeometryReader { proxy in
+                let grid = WorkspaceOverviewBuilder.grid(count: tiles.count)
+                let spacing: CGFloat = 24
+                let width = (proxy.size.width - spacing * CGFloat(grid.columns - 1)) / CGFloat(grid.columns)
+                let height = (proxy.size.height - spacing * CGFloat(grid.rows - 1)) / CGFloat(grid.rows)
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.fixed(width), spacing: spacing), count: grid.columns),
+                    spacing: spacing
+                ) {
+                    ForEach(tiles) { tile in
+                        WorkspaceOverviewTileView(
+                            tile: tile,
+                            images: images,
+                            onSelectWindow: onSelectWindow,
+                            onSelectWorkspace: onSelectWorkspace,
+                            onDismiss: onDismiss
+                        )
+                        .frame(width: width, height: height)
                     }
                 }
-                .padding(40)
             }
+            .padding(40)
         }
     }
 }

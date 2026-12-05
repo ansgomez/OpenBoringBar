@@ -171,6 +171,17 @@ final class AeroSpaceWorkspaceManager {
         }
     }
 
+    /// Reads AeroSpace on the calling thread without touching this manager's
+    /// state, so it is safe off the main thread. Pass the result to
+    /// `rememberWorkspaces(of:)` on the main thread.
+    func readStateDetached() -> AeroSpaceState {
+        client.isAvailable ? client.fetchState() : .empty
+    }
+
+    func rememberWorkspaces(of state: AeroSpaceState) {
+        lastKnownWorkspaceByWindowID.merge(state.workspaceByWindowID) { $1 }
+    }
+
     /// Reads AeroSpace now, on the calling thread (used when a menu opens).
     func fetchStateNow() -> AeroSpaceState {
         guard isAvailable else {

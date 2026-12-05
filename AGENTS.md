@@ -168,6 +168,7 @@ OpenBoringBar/
       WorkspaceRowView.swift
       WorkspaceOverviewController.swift
       WorkspaceOverviewPanel.swift
+      WorkspaceOverviewScreenModel.swift
       WorkspaceOverviewView.swift
     Domain/
       Models/
