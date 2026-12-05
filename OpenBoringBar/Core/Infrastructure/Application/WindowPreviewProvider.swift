@@ -26,9 +26,27 @@ protocol WindowPreviewProviding {
         for processID: pid_t,
         displayID: CGDirectDisplayID
     ) -> [(windowID: CGWindowID, title: String)]
+
+    /// Screenshot of one window, wherever it is (also off screen). Nil when
+    /// macOS returns nothing useful.
+    func windowImage(windowID: CGWindowID) -> CGImage?
 }
 
 final class WindowPreviewProvider: WindowPreviewProviding {
+    func windowImage(windowID: CGWindowID) -> CGImage? {
+        // Nominal (1x) resolution: overview cards are small, and Retina
+        // captures of many windows would hold hundreds of MB.
+        guard let image = CGWindowListCreateImage(
+            .null,
+            .optionIncludingWindow,
+            windowID,
+            [.nominalResolution, .boundsIgnoreFraming]
+        ), image.width > 1, image.height > 1 else {
+            return nil
+        }
+        return image
+    }
+
     func windowTitles(
         for processID: pid_t,
         displayID: CGDirectDisplayID

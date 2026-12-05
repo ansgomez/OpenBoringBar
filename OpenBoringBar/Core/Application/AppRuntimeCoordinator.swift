@@ -9,6 +9,11 @@ final class AppRuntimeCoordinator: ObservableObject {
     private let aeroSpaceClient: AeroSpaceControlling
     private var displayPanelController: DisplayPanelController?
     private var activeWindowBottomGuardManager: ActiveWindowBottomGuardManager?
+    private var workspaceOverviewController: WorkspaceOverviewController?
+    private var overviewObserver: NSObjectProtocol?
+
+    /// Posted by the Swipes app (4-finger swipe up) to open or close the overview.
+    static let toggleOverviewNotification = Notification.Name("io.github.ansgomez.OpenBoringBar.toggleOverview")
 
     init(
         eventBus: AppEventBus = DefaultAppEventBus(),
@@ -43,11 +48,33 @@ final class AppRuntimeCoordinator: ObservableObject {
 
             closeHostWindowsKeepingPanels()
         }
+
+        startWorkspaceOverviewIfNeeded(barManager: barManager)
+    }
+
+    private func startWorkspaceOverviewIfNeeded(barManager: BarManager) {
+        guard workspaceOverviewController == nil else {
+            return
+        }
+        workspaceOverviewController = WorkspaceOverviewController(barManager: barManager)
+        overviewObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.toggleOverviewNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.workspaceOverviewController?.toggle() }
+        }
     }
 
     func stopPanelsAndReset() {
         displayPanelController?.stop()
         displayPanelController = nil
+        if let overviewObserver {
+            DistributedNotificationCenter.default().removeObserver(overviewObserver)
+        }
+        overviewObserver = nil
+        workspaceOverviewController?.close()
+        workspaceOverviewController = nil
         activeWindowBottomGuardManager = nil
         barManager = nil
     }

@@ -150,6 +150,7 @@ OpenBoringBar/
       SystemStatsCalculator.swift
       SystemStatsMonitor.swift
       WorkspaceGroupBuilder.swift
+      WorkspaceOverviewBuilder.swift
     DisplayBar/
       AppWindowPreviewPanelView.swift
       AppWindowPreviewPanelWindow.swift
@@ -165,6 +166,9 @@ OpenBoringBar/
       SystemStatsWidgetsView.swift
       WindowDragSourceModifier.swift
       WorkspaceRowView.swift
+      WorkspaceOverviewController.swift
+      WorkspaceOverviewPanel.swift
+      WorkspaceOverviewView.swift
     Domain/
       Models/
         AeroSpaceState.swift
@@ -186,6 +190,8 @@ OpenBoringBar/
         FolderSortOrder.swift
         LaunchableApplicationItem.swift
         MinimizedWindow.swift
+        OverviewTile.swift
+        OverviewWindow.swift
         PeekFolder.swift
         PinClickAction.swift
         PinDisplayMode.swift

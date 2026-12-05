@@ -42,6 +42,12 @@ Compared with the original project:
   workspace layout scripts. It replaces the original app launcher search.
 - **Workspace layouts**: scripts that fill a workspace with a set of
   windows.
+- **Workspace overview**: a full-screen view of each display's AeroSpace
+  workspaces with window screenshots; click a window to jump to it, Esc to
+  close. Opened by posting the distributed notification
+  `io.github.ansgomez.OpenBoringBar.toggleOverview` (the Swipes app sends it
+  on a 4-finger swipe up). Mission Control can't group windows by AeroSpace
+  workspace, so this replaces it.
 - **Folder widgets** (with Folder Peek import, badges and custom icons) and
   compact **system stats** (CPU, memory, battery, disk).
 - **Window handling**: clicks never minimize, windows parked off-screen by

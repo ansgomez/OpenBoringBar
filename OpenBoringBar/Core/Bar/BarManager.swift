@@ -756,6 +756,43 @@ final class BarManager: ObservableObject {
         workspaceManager.switchToWorkspace(workspace)
     }
 
+    /// Workspace overview tiles for each of the first `screenCount` screens
+    /// (index 0 is screen 1), from one fresh AeroSpace and minimized-window read.
+    func overviewTiles(screenCount: Int) -> [[OverviewTile]] {
+        let state = currentAeroSpaceState()
+        let minimized = MinimizedWindowProvider.minimizedWindows()
+        let lastKnownWorkspace = workspaceManager.lastKnownWorkspaceByWindowID
+        let screenBounds = NSScreen.screens.map { $0.displayID.map(CGDisplayBounds) ?? .null }
+        let screenNumberOf: (MinimizedWindow) -> Int = { window in
+            let center = CGPoint(x: window.frame.midX, y: window.frame.midY)
+            return (screenBounds.firstIndex { $0.contains(center) } ?? 0) + 1
+        }
+        return (0..<screenCount).map { index in
+            WorkspaceOverviewBuilder.tiles(
+                state: state,
+                minimized: minimized,
+                lastKnownWorkspace: lastKnownWorkspace,
+                screenNumber: index + 1,
+                screenNumberOf: screenNumberOf
+            )
+        }
+    }
+
+    /// Screenshot for an overview card. Safe to call off the main thread.
+    func overviewImage(windowID: CGWindowID) -> CGImage? {
+        windowPreviewProvider.windowImage(windowID: windowID)
+    }
+
+    /// Jumps to a window picked in the overview: restores it when minimized,
+    /// otherwise focuses it through AeroSpace (which switches workspace).
+    func openOverviewWindow(_ window: OverviewWindow) {
+        if window.isMinimized, let processID = window.processID {
+            restoreMinimizedWindow(processID: processID, windowID: window.id)
+        } else {
+            focusAeroSpaceWindow(window.id)
+        }
+    }
+
     private func attachWorkspaces(
         to states: [DisplayState],
         badgeCountByProcessID: [pid_t: Int]
