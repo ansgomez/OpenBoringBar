@@ -58,6 +58,7 @@ module OpenBoringBarProjectGenerator
         'OpenBoringBar/Core/Bar/BarLayoutConstants.swift',
         'OpenBoringBar/Core/Bar/AdaptiveBarLayout.swift',
         'OpenBoringBar/Core/Bar/OffScreenWindowRule.swift',
+        'OpenBoringBar/Core/Bar/AppReopenRule.swift',
         'OpenBoringBar/Core/Bar/PinnedAppMatcher.swift',
         'OpenBoringBar/Core/Domain/Models/LaunchableApplicationItem.swift',
         'OpenBoringBar/Core/Domain/Models/AppUsageRecord.swift',

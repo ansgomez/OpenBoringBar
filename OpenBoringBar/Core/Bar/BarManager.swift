@@ -165,11 +165,14 @@ final class BarManager: ObservableObject {
                 return
             }
 
-            if !app.isActive {
+            let restoredMinimizedWindow = self.restoreFirstMinimizedWindowIfNoVisibleWindow(of: processID)
+            if AppReopenRule.shouldReopen(
+                isActive: app.isActive,
+                hasVisibleWindow: self.hasVisibleLayerZeroWindow(of: processID),
+                restoredMinimizedWindow: restoredMinimizedWindow
+            ) {
                 self.reopen(app)
             }
-
-            _ = self.restoreFirstMinimizedWindowIfNoVisibleWindow(of: processID)
             let currentFrontmostPID = NSWorkspace.shared.frontmostApplication?.processIdentifier
             if previousFrontmostPID != processID, currentFrontmostPID == processID {
                 self.eventBus.post(.capsuleAppSwitchConfirmed(processID: processID))

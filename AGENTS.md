@@ -130,6 +130,7 @@ OpenBoringBar/
       AdaptiveBarLayout.swift
       AeroSpaceStateRetentionRule.swift
       AeroSpaceWorkspaceManager.swift
+      AppReopenRule.swift
       AppUsageCalculator.swift
       AppUsageManager.swift
       BarAccessibilityObserverManager.swift
@@ -238,6 +239,7 @@ OpenBoringBarTests/
   AeroSpaceClientTests.swift
   AeroSpaceOutputParserTests.swift
   AeroSpaceStateRetentionRuleTests.swift
+  AppReopenRuleTests.swift
   AppUsageTests.swift
   BarDisplayVisibilityTests.swift
   BottomGuardFramePolicyTests.swift
