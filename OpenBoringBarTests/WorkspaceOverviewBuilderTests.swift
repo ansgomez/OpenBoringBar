@@ -122,4 +122,34 @@ final class WorkspaceOverviewBuilderTests: XCTestCase {
         let tiles = WorkspaceOverviewBuilder.tiles(state: state, minimized: [], lastKnownWorkspace: [:], screenNumber: 1)
         XCTAssertEqual(tiles.map(\.workspace), ["1", "2", "0"])
     }
+
+    func testRestoreUsesLastKnownWorkspaceOverTheTileItWasShownOn() {
+        XCTAssertEqual(WorkspaceOverviewBuilder.restoreWorkspace(lastKnown: "3", shownOn: "5", focused: "1"), "3")
+    }
+
+    func testRestoreWithoutHistoryUsesTheTileItWasShownOn() {
+        XCTAssertEqual(WorkspaceOverviewBuilder.restoreWorkspace(lastKnown: nil, shownOn: "5", focused: "1"), "5")
+    }
+
+    func testRestoreNeedsNoSwitchWhenTargetIsFocusedOrUnknown() {
+        XCTAssertNil(WorkspaceOverviewBuilder.restoreWorkspace(lastKnown: "1", shownOn: "5", focused: "1"))
+        XCTAssertNil(WorkspaceOverviewBuilder.restoreWorkspace(lastKnown: nil, shownOn: nil, focused: "1"))
+    }
+
+    func testThumbnailSizeKeepsAspectWithinLimit() {
+        let wide = WorkspaceOverviewBuilder.thumbnailSize(width: 2560, height: 1440, maxDimension: 960)
+        XCTAssertEqual(wide.width, 960)
+        XCTAssertEqual(wide.height, 540)
+        let tall = WorkspaceOverviewBuilder.thumbnailSize(width: 1000, height: 2000, maxDimension: 960)
+        XCTAssertEqual(tall.width, 480)
+        XCTAssertEqual(tall.height, 960)
+    }
+
+    func testThumbnailSizeLeavesSmallImagesAlone() {
+        let small = WorkspaceOverviewBuilder.thumbnailSize(width: 400, height: 300, maxDimension: 960)
+        XCTAssertEqual(small.width, 400)
+        XCTAssertEqual(small.height, 300)
+        let sliver = WorkspaceOverviewBuilder.thumbnailSize(width: 5000, height: 2, maxDimension: 960)
+        XCTAssertEqual(sliver.height, 1, "never rounds to zero")
+    }
 }

@@ -44,7 +44,30 @@ final class WindowPreviewProvider: WindowPreviewProviding {
         ), image.width > 1, image.height > 1 else {
             return nil
         }
-        return image
+        return Self.downsampled(image, maxDimension: 960)
+    }
+
+    /// Overview cards are at most a few hundred points wide; keeping full-size
+    /// captures of every window would hold hundreds of MB.
+    private static func downsampled(_ image: CGImage, maxDimension: Int) -> CGImage {
+        let size = WorkspaceOverviewBuilder.thumbnailSize(
+            width: image.width, height: image.height, maxDimension: maxDimension
+        )
+        guard size.width < image.width || size.height < image.height,
+              let context = CGContext(
+                  data: nil,
+                  width: size.width,
+                  height: size.height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+              ) else {
+            return image
+        }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        return context.makeImage() ?? image
     }
 
     func windowTitles(

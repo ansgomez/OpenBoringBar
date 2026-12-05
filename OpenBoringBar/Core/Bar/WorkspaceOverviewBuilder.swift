@@ -72,6 +72,23 @@ enum WorkspaceOverviewBuilder {
         }
     }
 
+    /// Workspace to focus before un-minimizing a window, so AeroSpace adds it
+    /// there: where it was minimized from, else the tile it was shown on. Nil
+    /// when that workspace is already focused or unknown.
+    static func restoreWorkspace(lastKnown: String?, shownOn: String?, focused: String?) -> String? {
+        guard let target = lastKnown ?? shownOn, target != focused else {
+            return nil
+        }
+        return target
+    }
+
+    /// Size that fits `width` x `height` within `maxDimension` on both sides,
+    /// keeping the aspect ratio. Never upscales and never returns 0.
+    static func thumbnailSize(width: Int, height: Int, maxDimension: Int) -> (width: Int, height: Int) {
+        let scale = min(1, Double(maxDimension) / Double(max(width, height, 1)))
+        return (max(1, Int((Double(width) * scale).rounded())), max(1, Int((Double(height) * scale).rounded())))
+    }
+
     /// Columns and rows that fit `count` items: columns = ceil(sqrt(count)).
     static func grid(count: Int) -> (columns: Int, rows: Int) {
         guard count > 0 else {

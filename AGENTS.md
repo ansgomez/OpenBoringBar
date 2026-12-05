@@ -251,6 +251,7 @@ OpenBoringBarTests/
   PinnedAppTestDoubles.swift
   SystemStatsCalculatorTests.swift
   WorkspaceGroupBuilderTests.swift
+  WorkspaceOverviewBuilderTests.swift
 ```
 
 ### Unit Tests

@@ -736,13 +736,16 @@ final class BarManager: ObservableObject {
         workspaceManager.lastKnownWorkspaceByWindowID[windowID]
     }
 
-    /// Un-minimizes a window on the workspace it was minimized from. AeroSpace
-    /// adds a restored window to the focused workspace, so that workspace is
-    /// focused first.
-    func restoreMinimizedWindow(processID: pid_t, windowID: CGWindowID) {
-        guard let workspace = lastKnownWorkspace(of: windowID),
-              workspaceManager.isAvailable,
-              workspace != workspaceManager.state.focusedWorkspace else {
+    /// Un-minimizes a window on the workspace it was minimized from (or, when
+    /// unknown, `fallbackWorkspace`). AeroSpace adds a restored window to the
+    /// focused workspace, so that workspace is focused first.
+    func restoreMinimizedWindow(processID: pid_t, windowID: CGWindowID, fallbackWorkspace: String? = nil) {
+        guard workspaceManager.isAvailable,
+              let workspace = WorkspaceOverviewBuilder.restoreWorkspace(
+                  lastKnown: lastKnownWorkspace(of: windowID),
+                  shownOn: fallbackWorkspace,
+                  focused: workspaceManager.state.focusedWorkspace
+              ) else {
             activateWindow(processID: processID, windowID: windowID)
             return
         }
@@ -783,11 +786,12 @@ final class BarManager: ObservableObject {
         windowPreviewProvider.windowImage(windowID: windowID)
     }
 
-    /// Jumps to a window picked in the overview: restores it when minimized,
+    /// Jumps to a window picked in the overview: restores it when minimized
+    /// (onto the workspace whose tile showed it, if its own is unknown),
     /// otherwise focuses it through AeroSpace (which switches workspace).
-    func openOverviewWindow(_ window: OverviewWindow) {
+    func openOverviewWindow(_ window: OverviewWindow, shownOn workspace: String) {
         if window.isMinimized, let processID = window.processID {
-            restoreMinimizedWindow(processID: processID, windowID: window.id)
+            restoreMinimizedWindow(processID: processID, windowID: window.id, fallbackWorkspace: workspace)
         } else {
             focusAeroSpaceWindow(window.id)
         }

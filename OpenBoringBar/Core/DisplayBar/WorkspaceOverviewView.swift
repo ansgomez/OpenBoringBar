@@ -22,7 +22,7 @@ struct WorkspaceOverviewView: View {
     /// windows don't show through. Nil falls back to a solid dark color.
     let wallpaper: NSImage?
     @ObservedObject var images: WorkspaceOverviewImages
-    let onSelectWindow: (OverviewWindow) -> Void
+    let onSelectWindow: (OverviewWindow, String) -> Void
     let onSelectWorkspace: (String) -> Void
     let onDismiss: () -> Void
 
@@ -86,7 +86,7 @@ struct WorkspaceOverviewView: View {
 private struct WorkspaceOverviewTileView: View {
     let tile: OverviewTile
     @ObservedObject var images: WorkspaceOverviewImages
-    let onSelectWindow: (OverviewWindow) -> Void
+    let onSelectWindow: (OverviewWindow, String) -> Void
     let onSelectWorkspace: (String) -> Void
     let onDismiss: () -> Void
 
@@ -119,7 +119,7 @@ private struct WorkspaceOverviewTileView: View {
                     ) {
                         ForEach(tile.windows) { window in
                             WorkspaceOverviewCardView(window: window, image: images.images[window.id]) {
-                                onSelectWindow(window)
+                                onSelectWindow(window, tile.workspace)
                             }
                             .frame(width: width, height: height)
                         }
@@ -192,14 +192,14 @@ private struct WorkspaceOverviewCardView: View {
         .help(window.isMinimized ? "\(window.title) (minimized)" : window.title)
     }
 
+    /// Cached by bundle ID; a running app's own icon only when it has none.
     private static func icon(for window: OverviewWindow) -> NSImage {
+        if window.bundleIdentifier != nil {
+            return AppIconProvider.shared.icon(forBundleIdentifier: window.bundleIdentifier)
+        }
         if let processID = window.processID,
            let icon = NSRunningApplication(processIdentifier: processID)?.icon {
             return icon
-        }
-        if let bundleIdentifier = window.bundleIdentifier,
-           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) {
-            return NSWorkspace.shared.icon(forFile: url.path)
         }
         return NSImage(systemSymbolName: "macwindow", accessibilityDescription: nil) ?? NSImage()
     }

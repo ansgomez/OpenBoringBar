@@ -8,9 +8,9 @@ final class WorkspaceOverviewController {
     private var panels: [WorkspaceOverviewPanel] = []
     private var screenObserver: NSObjectProtocol?
     private let captureQueue = DispatchQueue(label: "com.openboringbar.overview-capture", qos: .userInitiated)
-    /// Decoded desktop pictures by file URL; decoding a 5K HEIC on every
-    /// swipe would delay opening.
-    private var wallpapers: [URL: NSImage] = [:]
+    /// Each display's decoded desktop picture and its file URL; decoding a 5K
+    /// HEIC on every swipe would delay opening. Only the current one is kept.
+    private var wallpapers: [CGDirectDisplayID: (url: URL, image: NSImage?)] = [:]
 
     init(barManager: BarManager) {
         self.barManager = barManager
@@ -40,10 +40,11 @@ final class WorkspaceOverviewController {
     }
 
     private func wallpaper(for screen: NSScreen) -> NSImage? {
-        guard let url = NSWorkspace.shared.desktopImageURL(for: screen) else { return nil }
-        if let cached = wallpapers[url] { return cached }
+        guard let url = NSWorkspace.shared.desktopImageURL(for: screen),
+              let displayID = screen.displayID else { return nil }
+        if let cached = wallpapers[displayID], cached.url == url { return cached.image }
         let image = NSImage(contentsOf: url)
-        wallpapers[url] = image
+        wallpapers[displayID] = (url, image)
         return image
     }
 
@@ -74,9 +75,9 @@ final class WorkspaceOverviewController {
                 tiles: tiles,
                 wallpaper: wallpaper(for: screen),
                 images: images,
-                onSelectWindow: { [weak self] window in
+                onSelectWindow: { [weak self] window, workspace in
                     self?.close()
-                    self?.barManager.openOverviewWindow(window)
+                    self?.barManager.openOverviewWindow(window, shownOn: workspace)
                 },
                 onSelectWorkspace: { [weak self] workspace in
                     self?.close()
