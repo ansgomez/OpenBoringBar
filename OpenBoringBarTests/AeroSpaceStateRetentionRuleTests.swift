@@ -1,21 +1,31 @@
 import XCTest
 
 final class AeroSpaceStateRetentionRuleTests: XCTestCase {
-    private func keeps(new: Bool, previous: Bool, after seconds: TimeInterval) -> Bool {
+    private func keeps(new: Bool, previous: Bool, running: Bool) -> Bool {
         AeroSpaceStateRetentionRule.keepsPreviousState(
             newStateIsEmpty: new,
             previousStateIsEmpty: previous,
-            secondsSinceLastGoodRead: seconds
+            aeroSpaceIsRunning: running
         )
     }
 
-    func testEmptyReadIsIgnoredOnlyForAShortTime() {
-        XCTAssertTrue(keeps(new: true, previous: false, after: 0.5))
-        XCTAssertFalse(keeps(new: true, previous: false, after: 3), "AeroSpace is gone: clear the groups")
+    func testFailedReadsKeepTheRowForAsLongAsAeroSpaceRuns() {
+        // AeroSpace always has at least one workspace, so an empty read while
+        // it runs is a failed read (timeout, busy server), however long it lasts.
+        XCTAssertTrue(keeps(new: true, previous: false, running: true))
+    }
+
+    func testRowClearsWhenAeroSpaceQuits() {
+        XCTAssertFalse(keeps(new: true, previous: false, running: false))
     }
 
     func testGoodReadsAndAlreadyEmptyStateAreNeverHeldBack() {
-        XCTAssertFalse(keeps(new: false, previous: false, after: 0.5))
-        XCTAssertFalse(keeps(new: true, previous: true, after: 0.5))
+        XCTAssertFalse(keeps(new: false, previous: false, running: true))
+        XCTAssertFalse(keeps(new: true, previous: true, running: true))
+    }
+
+    func testBackgroundReadsGetMoreTimeThanReadsThatBlockTheBar() {
+        XCTAssertGreaterThanOrEqual(AeroSpaceClient.backgroundReadTimeout, 2)
+        XCTAssertLessThanOrEqual(AeroSpaceClient.interactiveTimeout, 0.5)
     }
 }

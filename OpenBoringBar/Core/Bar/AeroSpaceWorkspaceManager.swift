@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -39,7 +40,6 @@ final class AeroSpaceWorkspaceManager {
     /// restored on that workspace.
     private(set) var lastKnownWorkspaceByWindowID: [CGWindowID: String] = [:]
     /// Uptime of the last read that returned workspaces.
-    private var lastGoodFetch: TimeInterval = -.infinity
     private(set) var showsWorkspaces: Bool
     /// One pill per window of the visible workspace, instead of one per app.
     private(set) var pillsFollowWorkspace: Bool
@@ -147,17 +147,15 @@ final class AeroSpaceWorkspaceManager {
             guard let self else {
                 return
             }
-            let newState = self.client.fetchState()
+            let newState = self.client.fetchState(timeout: AeroSpaceClient.backgroundReadTimeout)
             DispatchQueue.main.async {
                 self.isFetching = false
-                let now = ProcessInfo.processInfo.systemUptime
-                if !newState.workspaces.isEmpty {
-                    self.lastGoodFetch = now
-                }
                 let isTransientFailure = AeroSpaceStateRetentionRule.keepsPreviousState(
                     newStateIsEmpty: newState.workspaces.isEmpty,
                     previousStateIsEmpty: self.state.workspaces.isEmpty,
-                    secondsSinceLastGoodRead: now - self.lastGoodFetch
+                    aeroSpaceIsRunning: !NSRunningApplication.runningApplications(
+                        withBundleIdentifier: AeroSpaceStateRetentionRule.aeroSpaceBundleIdentifier
+                    ).isEmpty
                 )
                 if !isTransientFailure, newState != self.state {
                     self.state = newState
@@ -175,7 +173,7 @@ final class AeroSpaceWorkspaceManager {
     /// state, so it is safe off the main thread. Pass the result to
     /// `rememberWorkspaces(of:)` on the main thread.
     func readStateDetached() -> AeroSpaceState {
-        client.isAvailable ? client.fetchState() : .empty
+        client.isAvailable ? client.fetchState(timeout: AeroSpaceClient.backgroundReadTimeout) : .empty
     }
 
     func rememberWorkspaces(of state: AeroSpaceState) {

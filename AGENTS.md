@@ -386,8 +386,12 @@ shown, so that window can be found again.
 2. `AeroSpaceWorkspaceManager` (`Core/Bar`) owns the current state, re-reads
    it off the main thread (coalesced; on app activation, AX window changes,
    after commands, and every 2 s), and saves the Show Workspaces setting under
-   `OpenBoringBar.showWorkspaces`. Empty reads (a failed CLI call) do not
-   replace a good state for 3 s (`AeroSpaceStateRetentionRule`, unit-tested).
+   `OpenBoringBar.showWorkspaces`. Background reads allow 3 s per CLI run
+   (AeroSpace stalls while an app is slow to answer it); reads that block the
+   main thread allow 0.5 s. Empty reads (a failed CLI call) never replace a
+   good state while AeroSpace is running (`AeroSpaceStateRetentionRule`,
+   unit-tested). Failed CLI runs are logged under subsystem
+   `com.openboringbar.app`, category `AeroSpaceClient`.
 3. `BarManager` attaches `WorkspaceGroupBuilder` output to each
    `DisplayState`; `WorkspaceRowView` draws it inside the bar's single row
    (the panel is always `BarLayoutConstants.panelHeight` high). With Pills

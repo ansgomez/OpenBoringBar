@@ -1,16 +1,25 @@
 import CoreGraphics
 import Foundation
+import os
 
 protocol AeroSpaceControlling {
     /// `true` when the `aerospace` CLI was found.
     var isAvailable: Bool { get }
-    /// Current state, or `.empty` when AeroSpace is missing or does not answer.
-    func fetchState() -> AeroSpaceState
+    /// Current state, or `.empty` when AeroSpace is missing or does not
+    /// answer within `timeout` seconds per CLI run.
+    func fetchState(timeout: TimeInterval) -> AeroSpaceState
     func moveWindow(_ windowID: CGWindowID, toWorkspace workspace: String)
     func moveWindowAndTile(_ windowID: CGWindowID, toWorkspace workspace: String)
     func focusWindow(_ windowID: CGWindowID)
     func switchToWorkspace(_ workspace: String)
     func minimizeWindow(_ windowID: CGWindowID)
+}
+
+extension AeroSpaceControlling {
+    /// A read that blocks the caller (e.g. the main thread while a menu opens).
+    func fetchState() -> AeroSpaceState {
+        fetchState(timeout: AeroSpaceClient.interactiveTimeout)
+    }
 }
 
 /// Talks to AeroSpace through its CLI. Each CLI run takes ~20 ms (a state
@@ -21,7 +30,16 @@ final class AeroSpaceClient: AeroSpaceControlling {
         "/opt/homebrew/bin/aerospace",
         "/usr/local/bin/aerospace"
     ]
-    private static let timeout: TimeInterval = 0.5
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.openboringbar.app",
+        category: "AeroSpaceClient"
+    )
+    /// Per CLI run, for commands and reads that block the main thread.
+    static let interactiveTimeout: TimeInterval = 0.5
+    /// Per CLI run, for background polling. AeroSpace answers in ~20 ms, but
+    /// it can stall for a second or more while an app is slow to answer its
+    /// Accessibility queries; a 0.5 s limit then failed every read.
+    static let backgroundReadTimeout: TimeInterval = 3
     /// How long to use the old workspace format after AeroSpace rejected
     /// `%{workspace-tiling}`, before trying the new one again.
     private static let legacyFormatBackoff: TimeInterval = 30
@@ -38,18 +56,18 @@ final class AeroSpaceClient: AeroSpaceControlling {
 
     var isAvailable: Bool { executableURL != nil }
 
-    func fetchState() -> AeroSpaceState {
-        guard let workspaceOutput = fetchWorkspaceList(),
+    func fetchState(timeout: TimeInterval) -> AeroSpaceState {
+        guard let workspaceOutput = fetchWorkspaceList(timeout: timeout),
         let windowOutput = run([
             "list-windows", "--all", "--format", AeroSpaceOutputParser.windowListFormat
-        ]) else {
+        ], timeout: timeout) else {
             return .empty
         }
 
         // No focused window (e.g. empty workspace) makes the CLI fail; that is fine.
         let focusedOutput = run([
             "list-windows", "--focused", "--format", AeroSpaceOutputParser.focusedWindowFormat
-        ])
+        ], timeout: timeout, logsFailure: false)
 
         return AeroSpaceState(
             workspaces: AeroSpaceOutputParser.workspaces(from: workspaceOutput),
@@ -60,12 +78,12 @@ final class AeroSpaceClient: AeroSpaceControlling {
 
     /// Asks for `%{workspace-tiling}`; an AeroSpace without it rejects the
     /// format, and then the old format is used for `legacyFormatBackoff`.
-    private func fetchWorkspaceList() -> String? {
+    private func fetchWorkspaceList(timeout: TimeInterval) -> String? {
         let now = Date()
         let format = legacyFormatLock.withLock {
             Self.workspaceFormat(legacyUntil: legacyFormatUntil, now: now)
         }
-        let result = runCapturingErrors(["list-workspaces", "--all", "--format", format])
+        let result = runCapturingErrors(["list-workspaces", "--all", "--format", format], timeout: timeout)
         if result.stdout == nil,
            format == AeroSpaceOutputParser.workspaceListFormat,
            AeroSpaceOutputParser.isUnknownVariableError(result.stderr) {
@@ -74,7 +92,7 @@ final class AeroSpaceClient: AeroSpaceControlling {
             }
             return run([
                 "list-workspaces", "--all", "--format", AeroSpaceOutputParser.legacyWorkspaceListFormat
-            ])
+            ], timeout: timeout)
         }
         return result.stdout
     }
@@ -113,12 +131,22 @@ final class AeroSpaceClient: AeroSpaceControlling {
         _ = run(["macos-native-minimize", "--window-id", String(windowID)])
     }
 
-    private func run(_ arguments: [String]) -> String? {
-        runCapturingErrors(arguments).stdout
+    private func run(
+        _ arguments: [String],
+        timeout: TimeInterval = AeroSpaceClient.interactiveTimeout,
+        logsFailure: Bool = true
+    ) -> String? {
+        runCapturingErrors(arguments, timeout: timeout, logsFailure: logsFailure).stdout
     }
 
     /// `stdout` is nil when the command failed; `stderr` says why.
-    private func runCapturingErrors(_ arguments: [String]) -> (stdout: String?, stderr: String) {
+    /// Failures are logged (`log stream --predicate 'subsystem == "com.openboringbar.app"'`)
+    /// so a bar that loses its workspaces leaves a trace.
+    private func runCapturingErrors(
+        _ arguments: [String],
+        timeout: TimeInterval,
+        logsFailure: Bool = true
+    ) -> (stdout: String?, stderr: String) {
         guard let executableURL else {
             return (nil, "")
         }
@@ -134,20 +162,25 @@ final class AeroSpaceClient: AeroSpaceControlling {
         do {
             try process.run()
         } catch {
+            Self.logger.error("aerospace \(arguments.first ?? "", privacy: .public) failed to launch: \(error.localizedDescription, privacy: .public)")
             return (nil, "")
         }
 
-        let deadline = Date().addingTimeInterval(Self.timeout)
+        let deadline = Date().addingTimeInterval(timeout)
         while process.isRunning && Date() < deadline {
             usleep(5_000)
         }
         if process.isRunning {
             process.terminate()
+            Self.logger.error("aerospace \(arguments.first ?? "", privacy: .public) timed out after \(timeout, privacy: .public) s")
             return (nil, "")
         }
 
         let errorText = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         guard process.terminationStatus == 0 else {
+            if logsFailure {
+                Self.logger.error("aerospace \(arguments.first ?? "", privacy: .public) exited \(process.terminationStatus, privacy: .public): \(errorText, privacy: .public)")
+            }
             return (nil, errorText)
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
