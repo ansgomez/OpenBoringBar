@@ -382,7 +382,9 @@ shown, so that window can be found again.
 
 1. `AeroSpaceClient` (`Core/Infrastructure/Application`) is the only code that
    runs the `aerospace` CLI; `AeroSpaceOutputParser` turns its output into
-   `AeroSpaceState` (`Core/Domain/Models`).
+   `AeroSpaceState` (`Core/Domain/Models`). Each run closes its pipe read
+   ends itself: left to deallocation they piled up (3 runs every 2 s) until
+   every launch failed with "Bad file descriptor" (unit-tested).
 2. `AeroSpaceWorkspaceManager` (`Core/Bar`) owns the current state, re-reads
    it off the main thread (coalesced; on app activation, AX window changes,
    after commands, and every 2 s), and saves the Show Workspaces setting under

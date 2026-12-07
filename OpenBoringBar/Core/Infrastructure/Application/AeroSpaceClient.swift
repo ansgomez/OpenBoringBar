@@ -54,6 +54,11 @@ final class AeroSpaceClient: AeroSpaceControlling {
             .map { URL(fileURLWithPath: $0) }
     }
 
+    /// For tests: runs `executableURL` in place of the `aerospace` CLI.
+    init(executableURL: URL?) {
+        self.executableURL = executableURL
+    }
+
     var isAvailable: Bool { executableURL != nil }
 
     func fetchState(timeout: TimeInterval) -> AeroSpaceState {
@@ -158,6 +163,12 @@ final class AeroSpaceClient: AeroSpaceControlling {
         process.standardOutput = output
         let errors = Pipe()
         process.standardError = errors
+        // Close the read ends explicitly: left to deallocation, they stayed
+        // open long enough that the polling ran out of file descriptors.
+        defer {
+            try? output.fileHandleForReading.close()
+            try? errors.fileHandleForReading.close()
+        }
 
         do {
             try process.run()
