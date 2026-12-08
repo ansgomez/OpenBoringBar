@@ -118,6 +118,10 @@ private struct WorkspaceMinimizedGroupView: View {
 /// focus (accent) in either appearance.
 private let workspaceTilingColor = Color(nsColor: .systemTeal)
 
+/// Outlines the focused workspace (sides and top, see
+/// `OpenBottomOutlineShape`), so it stands out from the other visible ones.
+private let workspaceFocusColor = Color.accentColor
+
 /// Drag payload: the window ID as text.
 enum WorkspaceDragPayload {
     static func windowID(from items: [String]) -> CGWindowID? {
@@ -174,6 +178,16 @@ private struct WorkspaceGroupView<Pills: View>: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .stroke(Color.accentColor, lineWidth: isDropTargeted ? 1.5 : 0)
         )
+        .overlay {
+            // Focus: the sides and top; the bottom is the tiling line's.
+            if group.isFocused && !isDropTargeted {
+                OpenBottomOutlineShape(cornerRadius: 7, lineWidth: 1.5)
+                    .stroke(
+                        workspaceFocusColor,
+                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                    )
+            }
+        }
         .overlay(alignment: .bottom) {
             if isTiling {
                 Capsule()
