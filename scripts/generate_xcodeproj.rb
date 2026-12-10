@@ -73,6 +73,7 @@ module OpenBoringBarProjectGenerator
         'OpenBoringBar/Core/Bar/AeroSpaceStateRetentionRule.swift',
         'OpenBoringBar/Core/Domain/Models/AppMenuItemInfo.swift',
         'OpenBoringBar/Core/Bar/NewWindowMenuItemRule.swift',
+        'OpenBoringBar/Core/Bar/TerminalSessionBadge.swift',
         'OpenBoringBar/Core/Bar/PinnedAppManager.swift',
         'OpenBoringBar/Core/Infrastructure/Application/AeroSpaceOutputParser.swift',
         'OpenBoringBar/Core/Infrastructure/Application/AeroSpaceClient.swift',

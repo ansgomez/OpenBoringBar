@@ -940,7 +940,7 @@ private struct DisplayBarAppPill: View {
     var body: some View {
         Button(action: { onSwitch(app) }) {
             HStack(spacing: density == .compact ? 6 : 8) {
-                DisplayBarAppIcon(processID: app.processID, bundleIdentifier: app.bundleIdentifier)
+                DisplayBarAppIcon(processID: app.processID, bundleIdentifier: app.bundleIdentifier, title: app.name)
 
                 if !isCompact {
                     Text(app.name)
@@ -1076,6 +1076,16 @@ private struct DisplayBarAppNotificationBadge: View {
 private struct DisplayBarAppIcon: View {
     let processID: pid_t
     var bundleIdentifier: String? = nil
+    /// The pill's name (a window title when known): a terminal's zellij
+    /// session emoji replaces the app icon (see `TerminalSessionBadge`).
+    var title: String? = nil
+
+    private var sessionEmoji: String? {
+        guard let title else { return nil }
+        let bundle = bundleIdentifier
+            ?? NSRunningApplication(processIdentifier: processID)?.bundleIdentifier
+        return TerminalSessionBadge.badge(bundleIdentifier: bundle, title: title)
+    }
 
     private var appIcon: NSImage? {
         if let bundleIdentifier {
@@ -1090,7 +1100,10 @@ private struct DisplayBarAppIcon: View {
 
     var body: some View {
         Group {
-            if let appIcon {
+            if let sessionEmoji {
+                Text(sessionEmoji)
+                    .font(.system(size: 15))
+            } else if let appIcon {
                 Image(nsImage: appIcon)
                     .resizable()
                     .interpolation(.high)

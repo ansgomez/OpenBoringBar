@@ -69,16 +69,10 @@ private struct WorkspaceMinimizedGroupView: View {
                 .padding(.trailing, 2)
 
             ForEach(windows) { window in
-                Image(nsImage: AppIconProvider.shared.icon(
-                    forBundleIdentifier: window.bundleIdentifier
-                        ?? NSRunningApplication(processIdentifier: window.processID)?.bundleIdentifier
-                ))
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(
-                    width: BarLayoutConstants.workspaceIconSize,
-                    height: BarLayoutConstants.workspaceIconSize
+                WindowIconView(
+                    bundleIdentifier: window.bundleIdentifier
+                        ?? NSRunningApplication(processIdentifier: window.processID)?.bundleIdentifier,
+                    title: window.title
                 )
                 .opacity(0.6)
                 .contentShape(Rectangle())
@@ -113,13 +107,13 @@ private struct WorkspaceMinimizedGroupView: View {
 }
 
 /// Marks a workspace whose windows AeroSpace tiles (`workspace-tiling`):
-/// a grid glyph before the name and a line under the group. Unknown (old
+/// a grid glyph before the name and the name in bold teal. Unknown (old
 /// AeroSpace) and tiling off draw nothing. Teal, so it does not read as
 /// focus (accent) in either appearance.
 private let workspaceTilingColor = Color(nsColor: .systemTeal)
 
-/// Outlines the focused workspace (sides and top, see
-/// `OpenBottomOutlineShape`), so it stands out from the other visible ones.
+/// Outlines the whole focused workspace box, so it stands out from the
+/// other visible ones.
 private let workspaceFocusColor = Color.accentColor
 
 /// Drag payload: the window ID as text.
@@ -150,7 +144,7 @@ private struct WorkspaceGroupView<Pills: View>: View {
                     .padding(.trailing, -1)
             }
             Text(group.name)
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .font(.system(size: 12, weight: isTiling ? .bold : .semibold, design: .monospaced))
                 .foregroundStyle(nameColor)
                 .frame(minWidth: 12)
                 .padding(.trailing, 2)
@@ -179,21 +173,9 @@ private struct WorkspaceGroupView<Pills: View>: View {
                 .stroke(Color.accentColor, lineWidth: isDropTargeted ? 1.5 : 0)
         )
         .overlay {
-            // Focus: the sides and top; the bottom is the tiling line's.
             if group.isFocused && !isDropTargeted {
-                OpenBottomOutlineShape(cornerRadius: 7, lineWidth: 1.5)
-                    .stroke(
-                        workspaceFocusColor,
-                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
-                    )
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if isTiling {
-                Capsule()
-                    .fill(workspaceTilingColor)
-                    .frame(height: 2)
-                    .padding(.horizontal, 6)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(workspaceFocusColor, lineWidth: 1.5)
             }
         }
         // The whole group is the click and drop target, over the full row
@@ -223,8 +205,12 @@ private struct WorkspaceGroupView<Pills: View>: View {
         }
     }
 
-    /// Accent for the focused workspace; empty workspaces are the dimmest.
+    /// Teal when tiling (matches the glyph), else accent for the focused
+    /// workspace; empty workspaces are the dimmest.
     private var nameColor: Color {
+        if isTiling {
+            return workspaceTilingColor
+        }
         if group.isFocused {
             return Color.accentColor
         }
@@ -249,19 +235,40 @@ private struct WorkspaceGroupView<Pills: View>: View {
     }
 }
 
+/// A window's icon: the zellij session's emoji for terminal windows (see
+/// `TerminalSessionBadge`), so several terminals can be told apart;
+/// otherwise the app icon.
+private struct WindowIconView: View {
+    let bundleIdentifier: String?
+    let title: String
+
+    var body: some View {
+        if let badge = TerminalSessionBadge.badge(bundleIdentifier: bundleIdentifier, title: title) {
+            Text(badge)
+                .font(.system(size: BarLayoutConstants.workspaceIconSize * 0.85))
+                .frame(
+                    width: BarLayoutConstants.workspaceIconSize,
+                    height: BarLayoutConstants.workspaceIconSize
+                )
+        } else {
+            Image(nsImage: AppIconProvider.shared.icon(forBundleIdentifier: bundleIdentifier))
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(
+                    width: BarLayoutConstants.workspaceIconSize,
+                    height: BarLayoutConstants.workspaceIconSize
+                )
+        }
+    }
+}
+
 private struct WorkspaceWindowIcon: View {
     let window: AeroSpaceWindow
     let onFocus: (CGWindowID) -> Void
 
     var body: some View {
-        Image(nsImage: AppIconProvider.shared.icon(forBundleIdentifier: window.bundleIdentifier))
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(
-                width: BarLayoutConstants.workspaceIconSize,
-                height: BarLayoutConstants.workspaceIconSize
-            )
+        WindowIconView(bundleIdentifier: window.bundleIdentifier, title: window.title)
             .contentShape(Rectangle())
             .onTapGesture { onFocus(window.id) }
             .windowDragSource(
